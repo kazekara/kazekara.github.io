@@ -1,1086 +1,974 @@
 <!DOCTYPE html>
-<html lang="ja" class="dark">
+<html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>シンプル精密カラオケ</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Font Awesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
-    <style>
-        body {
-            font-family: 'Noto Sans JP', 'Inter', sans-serif;
-            background-color: #07090e;
-            color: #f1f5f9;
-            overflow-x: hidden;
-        }
-        .panel {
-            background: rgba(15, 20, 30, 0.85);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(148, 163, 184, 0.14);
-        }
-        .gold-glow {
-            text-shadow: 0 0 14px rgba(250, 204, 21, 0.7);
-        }
-        .cyan-glow {
-            text-shadow: 0 0 10px rgba(34, 211, 238, 0.7);
-        }
-        /* スライダー */
-        input[type="range"] {
-            -webkit-appearance: none;
-            appearance: none;
-            background: rgba(51, 65, 85, 0.7);
-            height: 5px;
-            border-radius: 999px;
-            outline: none;
-        }
-        input[type="range"]::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 14px;
-            height: 14px;
-            border-radius: 50%;
-            background: #22d3ee;
-            cursor: pointer;
-            box-shadow: 0 0 8px rgba(34, 211, 238, 0.8);
-        }
-        @keyframes popBadge {
-            0% { transform: scale(0.85); }
-            50% { transform: scale(1.18); }
-            100% { transform: scale(1); }
-        }
-        .badge-pop {
-            animation: popBadge 0.35s ease-out;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>シンプル精密カラオケ</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: #000;
+      font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+      color: #fff;
+    }
+
+    /* 背景エリア（未読込時は青グラデーション、動画読込時はフルスクリーン動画） */
+    #bg-stage {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(180deg, #071936 0%, #103c75 60%, #1d6ca8 100%);
+      z-index: 0;
+      overflow: hidden;
+    }
+    #yt-bg-wrap, #local-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+    }
+    #yt-bg-player {
+      position: absolute;
+      top: 50%; left: 50%;
+      width: 100vw; height: 56.25vw;
+      min-height: 100vh; min-width: 177.78vh;
+      transform: translate(-50%, -50%);
+      border: 0;
+    }
+    /* 2本同期モード用の非表示／小窓用（音だけ流す） */
+    #yt-vocal-wrap {
+      position: fixed;
+      right: 14px;
+      bottom: 84px;
+      width: 180px;
+      height: 102px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 2px solid rgba(255,255,255,0.4);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.6);
+      z-index: 15;
+      display: none;
+      background: #000;
+    }
+    #yt-vocal-player { width: 100%; height: 100%; border: 0; }
+
+    /* 未読込時の案内 */
+    #empty-hint {
+      position: fixed;
+      top: 52%; left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      color: rgba(255,255,255,0.75);
+      font-size: 16px;
+      letter-spacing: 0.05em;
+      z-index: 5;
+      pointer-events: none;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.7);
+    }
+
+    /* 上部オーバーレイUI */
+    #top-bar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      z-index: 30;
+      pointer-events: none;
+    }
+    #top-bar > * { pointer-events: auto; }
+
+    /* 左上 三本線ハンバーガーボタン */
+    #menu-btn {
+      width: 48px; height: 38px;
+      border-radius: 8px;
+      border: 2px solid rgba(255,255,255,0.65);
+      background: linear-gradient(180deg, rgba(60,65,75,0.9), rgba(25,28,34,0.92));
+      box-shadow: 0 3px 10px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.4);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+    #menu-btn span {
+      display: block;
+      width: 24px; height: 3px;
+      background: #fff;
+      border-radius: 2px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.6);
+    }
+    #menu-btn:active { transform: scale(0.95); }
+
+    /* 右上バッジ */
+    .status-badges {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .badge-scoring {
+      background: linear-gradient(180deg, #ff6b57 0%, #d9231a 55%, #a1120c 100%);
+      border: 1.5px solid #ffd5ce;
+      border-radius: 6px;
+      padding: 5px 14px;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.55);
+      text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+    }
+    .badge-pitch {
+      background: linear-gradient(180deg, rgba(45,48,56,0.9), rgba(20,22,26,0.92));
+      border: 1.5px solid rgba(255,255,255,0.45);
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-size: 16px;
+      font-weight: 800;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.55);
+    }
+
+    /* 上部 音程バー（五線譜） */
+    #pitch-container {
+      position: fixed;
+      top: 52px; left: 0; right: 0;
+      height: 140px;
+      background: rgba(6, 22, 58, 0.58);
+      border-top: 1px solid rgba(120, 180, 255, 0.45);
+      border-bottom: 1px solid rgba(120, 180, 255, 0.45);
+      backdrop-filter: blur(2px);
+      z-index: 20;
+      pointer-events: none;
+    }
+    #pitch-canvas {
+      width: 100%; height: 100%;
+      display: block;
+    }
+
+    /* テクニック表示ポップアップ */
+    #tech-pop {
+      position: fixed;
+      top: 198px; right: 18px;
+      font-size: 20px;
+      font-weight: 900;
+      color: #ffe600;
+      text-shadow: 0 0 8px #ff6600, 0 2px 4px #000;
+      z-index: 25;
+      opacity: 0;
+      transition: opacity 0.2s;
+      pointer-events: none;
+    }
+
+    /* 左スライドメニュー（ドロワー） */
+    #drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.55);
+      z-index: 40;
+      display: none;
+    }
+    #drawer {
+      position: fixed;
+      top: 0; left: -340px;
+      width: 320px;
+      max-width: 90vw;
+      height: 100%;
+      background: linear-gradient(180deg, #101726 0%, #0b101b 100%);
+      border-right: 1px solid rgba(255,255,255,0.2);
+      box-shadow: 4px 0 24px rgba(0,0,0,0.75);
+      z-index: 50;
+      padding: 16px;
+      overflow-y: auto;
+      transition: left 0.25s ease;
+    }
+    #drawer.open { left: 0; }
+    .drawer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.15);
+    }
+    .drawer-header h2 { font-size: 16px; font-weight: 700; }
+    .close-btn {
+      background: none; border: none; color: #fff;
+      font-size: 22px; cursor: pointer;
+    }
+    .mode-tabs {
+      display: flex; gap: 6px; margin-bottom: 14px;
+    }
+    .mode-tab {
+      flex: 1; padding: 7px 4px;
+      font-size: 11px; font-weight: 700;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.25);
+      background: rgba(255,255,255,0.08);
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+    .mode-tab.active {
+      background: #2563eb;
+      border-color: #60a5fa;
+      color: #fff;
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .field { margin-bottom: 12px; }
+    .field label {
+      display: block; font-size: 12px; color: #cbd5e1; margin-bottom: 4px;
+    }
+    .field input[type="text"], .field input[type="file"] {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.25);
+      background: rgba(0,0,0,0.4);
+      color: #fff;
+      font-size: 13px;
+    }
+    .field input[type="range"] { width: 100%; }
+    .btn {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 6px;
+      border: none;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-bottom: 8px;
+    }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-mic { background: #059669; color: #fff; }
+    .btn-mic.on { background: #dc2626; }
+    .btn-score { background: #d97706; color: #fff; }
+
+    /* 最下部 メタリックコントロールバー */
+    #bottom-bar {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      height: 70px;
+      background: linear-gradient(180deg, #4b4f56 0%, #23262b 22%, #111215 100%);
+      border-top: 2px solid #8c929c;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      gap: 16px;
+      z-index: 30;
+      box-shadow: 0 -4px 16px rgba(0,0,0,0.65);
+    }
+    .time-area {
+      flex: 1;
+      max-width: 42%;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    #time-text {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-shadow: 0 1px 2px #000;
+    }
+    #seek-bar {
+      width: 100%;
+      height: 8px;
+      accent-color: #cbd5e1;
+      cursor: pointer;
+    }
+    .center-controls {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .metal-btn {
+      width: 48px; height: 48px;
+      border-radius: 50%;
+      border: 2px solid #c9cdd4;
+      background: radial-gradient(circle at 35% 30%, #7d828a, #2c2f36 65%, #121417 100%);
+      color: #fff;
+      font-size: 18px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.7), inset 0 1px 2px rgba(255,255,255,0.4);
+    }
+    .metal-btn:active { transform: scale(0.94); }
+    .right-controls {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .ctrl-group {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .ctrl-label {
+      font-size: 12px;
+      font-weight: 800;
+      color: #e2e8f0;
+    }
+    .ctrl-btns {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .ctrl-btns button {
+      width: 30px; height: 26px;
+      border-radius: 5px;
+      border: 1px solid #9ca3af;
+      background: linear-gradient(180deg, #52565e, #24272c);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    /* 採点結果モーダル */
+    #result-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.8);
+      z-index: 60;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    #result-modal.show { display: flex; }
+    .result-card {
+      width: 340px;
+      max-width: 92vw;
+      background: linear-gradient(180deg, #172554, #0f172a);
+      border: 2px solid #60a5fa;
+      border-radius: 14px;
+      padding: 20px;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+    }
+    .score-num {
+      font-size: 42px;
+      font-weight: 900;
+      color: #fde047;
+      margin: 8px 0;
+      text-shadow: 0 0 12px rgba(253,224,71,0.5);
+    }
+    .tech-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 14px 0;
+      font-size: 13px;
+    }
+    .tech-stats div {
+      background: rgba(255,255,255,0.08);
+      padding: 6px;
+      border-radius: 6px;
+    }
+  </style>
 </head>
-<body class="min-h-screen flex flex-col bg-[#07090e]">
+<body>
 
-    <!-- トースト通知 -->
-    <div id="toast-container" class="fixed top-16 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <!-- 背景（未読込時は青空、動画読込時はフルスクリーン動画） -->
+  <div id="bg-stage">
+    <div id="yt-bg-wrap"><div id="yt-bg-player"></div></div>
+    <video id="local-video" playsinline></video>
+  </div>
 
-    <!-- 1. コンパクト・トップセットアップバー -->
-    <header class="sticky top-0 z-40 panel border-b border-slate-800/80 px-3 sm:px-5 py-2.5">
-        <div class="max-w-6xl mx-auto flex flex-col gap-2.5">
-            <!-- 上段：タイトル＆モード切替 -->
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-400 to-fuchsia-500 flex items-center justify-center shadow shadow-cyan-500/30">
-                        <i class="fa-solid fa-microphone-lines text-slate-950 text-sm"></i>
-                    </div>
-                    <h1 class="text-base sm:text-lg font-black tracking-wide text-white">シンプル精密カラオケ</h1>
-                </div>
+  <!-- デュアルモード用の歌動画小窓 -->
+  <div id="yt-vocal-wrap"><div id="yt-vocal-player"></div></div>
 
-                <!-- 2モード切替タブ -->
-                <div class="flex bg-slate-900/90 p-1 rounded-xl border border-slate-800">
-                    <button id="tab-single" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-cyan-500 text-slate-950">
-                        YouTube 1本 / 音源ファイル
-                    </button>
-                    <button id="tab-dual" class="px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white">
-                        歌動画 ＋ 音楽動画（2本同期）
-                    </button>
-                </div>
-            </div>
+  <div id="empty-hint">左上の「≡」から YouTube URL または動画・音源を読み込んでください</div>
 
-            <!-- 下段：入力欄（モードA：YouTube 1本 / 音源ファイル） -->
-            <div id="setup-single" class="flex flex-wrap items-center gap-2">
-                <div class="flex-1 min-w-[220px] flex gap-1.5">
-                    <input id="input-yt-single" type="text" placeholder="YouTubeのURLを貼り付け (watch?v=, youtu.be/, shorts/)" class="flex-1 bg-slate-950 border border-slate-700/80 rounded-lg px-3 py-1.5 text-xs sm:text-sm text-white focus:border-cyan-400 focus:outline-none">
-                    <button id="btn-load-single" class="px-4 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs sm:text-sm whitespace-nowrap transition">
-                        読み込み
-                    </button>
-                </div>
-                <label class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-fuchsia-300 cursor-pointer flex items-center gap-1.5 transition whitespace-nowrap">
-                    <i class="fa-solid fa-file-audio"></i>
-                    <span>音源ファイル (MP3/WAV)</span>
-                    <input id="input-local-file" type="file" accept="audio/*,video/*" class="hidden">
-                </label>
-            </div>
+  <!-- 上部バー -->
+  <div id="top-bar">
+    <button id="menu-btn" title="メニューを開く">
+      <span></span><span></span><span></span>
+    </button>
+    <div class="status-badges">
+      <div class="badge-scoring">採点中</div>
+      <div class="badge-pitch" id="pitch-badge">♪ --%</div>
+    </div>
+  </div>
 
-            <!-- 下段：入力欄（モードB：歌動画 ＋ 音楽動画 2本同期） -->
-            <div id="setup-dual" class="hidden flex-wrap items-center gap-2">
-                <input id="input-yt-vocal" type="text" placeholder="歌あり動画 (YouTube URL)" class="flex-1 min-w-[180px] bg-slate-950 border border-cyan-500/40 rounded-lg px-3 py-1.5 text-xs sm:text-sm text-white focus:border-cyan-400 focus:outline-none">
-                <input id="input-yt-music" type="text" placeholder="伴奏・カラオケ動画 (YouTube URL)" class="flex-1 min-w-[180px] bg-slate-950 border border-fuchsia-500/40 rounded-lg px-3 py-1.5 text-xs sm:text-sm text-white focus:border-fuchsia-400 focus:outline-none">
-                <button id="btn-load-dual" class="px-4 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-fuchsia-500 hover:opacity-90 text-white font-bold text-xs sm:text-sm whitespace-nowrap transition">
-                    2本を読み込む
-                </button>
-            </div>
-        </div>
-    </header>
+  <!-- 上部 音程バー -->
+  <div id="pitch-container">
+    <canvas id="pitch-canvas"></canvas>
+  </div>
+  <div id="tech-pop"></div>
 
-    <!-- 2. メインカラオケステージ -->
-    <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-5 py-3 flex flex-col gap-3 justify-center">
-
-        <!-- 動画プレイヤーエリア (16:9 ワイドスクリーン) -->
-        <section class="relative w-full aspect-video max-h-[52vh] bg-black rounded-2xl overflow-hidden border border-slate-800 shadow-2xl flex items-center justify-center">
-            <!-- 未読み込み時のプレースホルダー -->
-            <div id="stage-placeholder" class="text-center px-6 flex flex-col items-center gap-3">
-                <div class="w-14 h-14 rounded-2xl bg-slate-900 border border-slate-700 flex items-center justify-center text-cyan-400 text-2xl">
-                    <i class="fa-brands fa-youtube"></i>
-                </div>
-                <p class="text-sm sm:text-base font-bold text-slate-300">YouTubeのURLを貼って読み込みを押してください</p>
-                <p class="text-xs text-slate-500">マイクをONにして歌うと、下の音程バーでリアルタイム精密採点が始まります</p>
-            </div>
-
-            <!-- ローカル音源ビジュアライザー -->
-            <canvas id="local-vis-canvas" class="hidden absolute inset-0 w-full h-full"></canvas>
-            <div id="local-file-label" class="hidden absolute top-3 left-3 z-10 px-3 py-1 rounded-full bg-slate-900/80 border border-fuchsia-500/40 text-xs font-bold text-fuchsia-300"></div>
-
-            <!-- YouTube 1本プレイヤー -->
-            <div id="yt-single-wrap" class="hidden absolute inset-0">
-                <div id="yt-single-player" class="w-full h-full"></div>
-            </div>
-
-            <!-- YouTube 2本同期プレイヤー（伴奏メイン ＋ 歌動画は小窓切替可能） -->
-            <div id="yt-dual-wrap" class="hidden absolute inset-0">
-                <!-- 伴奏（メイン） -->
-                <div id="yt-music-box" class="absolute inset-0">
-                    <div id="yt-dual-music" class="w-full h-full"></div>
-                </div>
-                <!-- 歌あり（バックグラウンドまたは小窓） -->
-                <div id="yt-vocal-box" class="absolute bottom-3 right-3 w-44 sm:w-56 aspect-video rounded-xl overflow-hidden border-2 border-cyan-400/70 shadow-xl bg-black transition-opacity opacity-0 pointer-events-none">
-                    <div id="yt-dual-vocal" class="w-full h-full"></div>
-                </div>
-                <!-- 歌動画の表示切替ボタン -->
-                <button id="btn-toggle-vocal-pip" class="absolute top-3 right-3 z-20 px-2.5 py-1 rounded-lg bg-black/70 hover:bg-black/90 border border-slate-600 text-[11px] font-bold text-cyan-300 transition">
-                    <i class="fa-solid fa-eye mr-1"></i>歌動画を表示
-                </button>
-            </div>
-        </section>
-
-        <!-- リアルタイム音程＆採点バー -->
-        <section class="panel rounded-2xl p-3 flex flex-col gap-2">
-            <!-- コンパクトなライブ情報バー -->
-            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div class="flex items-center gap-3">
-                    <div class="flex items-baseline gap-1.5">
-                        <span class="text-slate-400">音程</span>
-                        <span id="live-note" class="text-lg font-black text-cyan-300 cyan-glow w-10">--</span>
-                    </div>
-                    <div class="flex items-baseline gap-1.5">
-                        <span class="text-slate-400">推定スコア</span>
-                        <span id="live-score" class="text-lg font-black text-amber-400 gold-glow">0.0</span><span class="text-[10px] text-amber-300">点</span>
-                    </div>
-                </div>
-
-                <!-- テクニック・ライブカウンター -->
-                <div class="flex flex-wrap items-center gap-2 sm:gap-3 font-bold">
-                    <span id="badge-shakuri" class="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
-                        しゃくり <span id="cnt-shakuri" class="ml-0.5 text-white">0</span>
-                    </span>
-                    <span id="badge-kobushi" class="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-300">
-                        こぶし <span id="cnt-kobushi" class="ml-0.5 text-white">0</span>
-                    </span>
-                    <span id="badge-vibrato" class="px-2 py-0.5 rounded-md bg-fuchsia-500/15 border border-fuchsia-500/30 text-fuchsia-300">
-                        ビブラート <span id="cnt-vibrato" class="ml-0.5 text-white">0</span>
-                    </span>
-                    <span id="badge-fall" class="px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-500/30 text-sky-300">
-                        フォール <span id="cnt-fall" class="ml-0.5 text-white">0</span>
-                    </span>
-                </div>
-            </div>
-
-            <!-- 60fps 音程キャンバス (C3〜C6) -->
-            <div class="relative w-full h-36 sm:h-40 rounded-xl overflow-hidden bg-[#05070d] border border-slate-800">
-                <canvas id="pitch-canvas" class="w-full h-full block"></canvas>
-            </div>
-        </section>
-
-    </main>
-
-    <!-- 3. ボトムコントロール・ドック -->
-    <footer class="sticky bottom-0 z-40 panel border-t border-slate-800/90 px-3 sm:px-5 py-2.5">
-        <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
-
-            <!-- 左：再生・最初から・マイクON/OFF -->
-            <div class="flex items-center gap-2">
-                <button id="btn-play-pause" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center transition" title="再生 / 一時停止">
-                    <i id="play-icon" class="fa-solid fa-play"></i>
-                </button>
-                <button id="btn-restart" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition" title="最初から">
-                    <i class="fa-solid fa-backward-step"></i>
-                </button>
-
-                <!-- マイクON/OFF ＋ ライブ音量メーター -->
-                <button id="btn-mic" class="flex items-center gap-2 px-4 h-10 rounded-xl font-bold text-xs sm:text-sm bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-600/25 transition active:scale-95">
-                    <i id="mic-icon" class="fa-solid fa-microphone-slash"></i>
-                    <span id="mic-label">マイク OFF</span>
-                    <div class="w-10 h-2 bg-black/40 rounded-full overflow-hidden ml-1">
-                        <div id="mic-meter" class="h-full w-0 bg-emerald-400 transition-all duration-75"></div>
-                    </div>
-                </button>
-            </div>
-
-            <!-- 中央：キー・速度 ＋ 音量/ズレ調整 -->
-            <div class="flex flex-wrap items-center gap-3 text-xs">
-                <!-- キー補正 -->
-                <div class="flex items-center gap-1.5 bg-slate-900/90 px-2.5 py-1.5 rounded-lg border border-slate-800">
-                    <span class="text-slate-400">キー</span>
-                    <button id="btn-key-down" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 font-bold text-white">-</button>
-                    <span id="key-val" class="w-6 text-center font-bold text-cyan-300">0</span>
-                    <button id="btn-key-up" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 font-bold text-white">+</button>
-                </div>
-
-                <!-- 速度(長さ)調整 -->
-                <div class="flex items-center gap-2 bg-slate-900/90 px-2.5 py-1.5 rounded-lg border border-slate-800">
-                    <span class="text-slate-400">速度</span>
-                    <input id="slider-speed" type="range" min="0.75" max="1.25" step="0.05" value="1.0" class="w-16 sm:w-20">
-                    <span id="speed-val" class="w-9 font-bold text-amber-300">1.00x</span>
-                </div>
-
-                <!-- 歌/音楽バランス＆ズレ補正 (デュアルまたはローカル音源時に表示) -->
-                <div id="mix-controls" class="hidden flex-wrap items-center gap-3 bg-slate-900/90 px-2.5 py-1.5 rounded-lg border border-slate-800">
-                    <div class="flex items-center gap-1.5">
-                        <span class="text-cyan-300 font-bold">歌</span>
-                        <input id="slider-vocal-vol" type="range" min="0" max="100" value="30" class="w-14">
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <span class="text-fuchsia-300 font-bold">音楽</span>
-                        <input id="slider-music-vol" type="range" min="0" max="100" value="100" class="w-14">
-                    </div>
-                    <div id="sync-offset-wrap" class="hidden items-center gap-1.5">
-                        <span class="text-amber-300 font-bold">ズレ</span>
-                        <input id="slider-offset" type="range" min="-2000" max="2000" step="50" value="0" class="w-16">
-                        <span id="offset-val" class="w-12 text-slate-300">0ms</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 右：採点するボタン -->
-            <button id="btn-finish" class="px-4 h-10 rounded-xl font-bold text-xs sm:text-sm bg-gradient-to-r from-amber-400 to-orange-500 hover:opacity-90 text-slate-950 shadow-lg shadow-amber-500/20 transition active:scale-95">
-                <i class="fa-solid fa-trophy mr-1"></i>採点する
-            </button>
-        </div>
-    </footer>
-
-    <!-- 4. 精密採点リザルトモーダル -->
-    <div id="result-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-md p-4 overflow-y-auto">
-        <div class="panel max-w-2xl w-full rounded-3xl p-6 border border-amber-400/40 shadow-2xl my-auto">
-            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-5">
-                <div>
-                    <span class="text-[11px] font-bold text-amber-400 tracking-widest uppercase">PRECISION SCORING</span>
-                    <h2 class="text-xl font-black text-white">精密採点リザルト</h2>
-                </div>
-                <div id="res-rank" class="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-300 to-orange-500 flex items-center justify-center text-2xl font-black text-slate-950 shadow-lg">
-                    S
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-                <!-- 左：スコア＆5軸バー -->
-                <div class="flex flex-col gap-4">
-                    <div class="bg-slate-950/90 rounded-2xl p-4 text-center border border-amber-500/30">
-                        <span class="text-xs text-slate-400">総合得点</span>
-                        <div class="text-5xl font-black text-amber-400 gold-glow my-1">
-                            <span id="res-score">0.000</span><span class="text-lg text-amber-200 ml-1">点</span>
-                        </div>
-                    </div>
-
-                    <!-- 5軸数値バー -->
-                    <div id="res-bars" class="space-y-2 text-xs"></div>
-
-                    <!-- テクニック集計 -->
-                    <div class="grid grid-cols-4 gap-2 text-center text-[11px]">
-                        <div class="bg-slate-900/90 p-2 rounded-xl border border-slate-800">
-                            <span class="text-emerald-400 block">しゃくり</span>
-                            <span id="res-shakuri" class="text-sm font-black text-white">0回</span>
-                        </div>
-                        <div class="bg-slate-900/90 p-2 rounded-xl border border-slate-800">
-                            <span class="text-amber-400 block">こぶし</span>
-                            <span id="res-kobushi" class="text-sm font-black text-white">0回</span>
-                        </div>
-                        <div class="bg-slate-900/90 p-2 rounded-xl border border-slate-800">
-                            <span class="text-fuchsia-400 block">ビブラート</span>
-                            <span id="res-vibrato" class="text-sm font-black text-white">0回</span>
-                        </div>
-                        <div class="bg-slate-900/90 p-2 rounded-xl border border-slate-800">
-                            <span class="text-sky-400 block">フォール</span>
-                            <span id="res-fall" class="text-sm font-black text-white">0回</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 右：5軸レーダーチャート -->
-                <div class="flex justify-center">
-                    <canvas id="radar-canvas" width="260" height="260"></canvas>
-                </div>
-            </div>
-
-            <div class="mt-6 flex justify-end gap-3">
-                <button id="btn-retry" class="px-5 py-2 rounded-xl font-bold text-sm bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition">
-                    もう一度歌う
-                </button>
-                <button id="btn-close-res" class="px-5 py-2 rounded-xl font-bold text-sm bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
-                    閉じる
-                </button>
-            </div>
-        </div>
+  <!-- スライドメニュー -->
+  <div id="drawer-backdrop"></div>
+  <aside id="drawer">
+    <div class="drawer-header">
+      <h2>カラオケ設定</h2>
+      <button class="close-btn" id="drawer-close">&times;</button>
     </div>
 
-    <!-- YouTube IFrame API -->
-    <script src="https://www.youtube.com/iframe_api"></script>
+    <div class="mode-tabs">
+      <button class="mode-tab active" data-tab="single">1本 / 音源</button>
+      <button class="mode-tab" data-tab="dual">歌＋音楽 2本</button>
+    </div>
 
-    <script>
-    (() => {
-        // ==========================================
-        // 1. 状態管理
-        // ==========================================
-        const state = {
-            mode: 'single', // 'single' | 'dual' | 'local'
-            micActive: false,
-            isPlaying: false,
-            keyOffset: 0,
-            speed: 1.0,
-            syncOffsetMs: 0,
-            vocalPipVisible: false,
+    <!-- 1本モード -->
+    <div class="panel active" id="panel-single">
+      <div class="field">
+        <label>YouTube URL（背景にフル再生）</label>
+        <input type="text" id="yt-single-url" placeholder="https://youtu.be/..." />
+      </div>
+      <button class="btn btn-primary" id="load-single-btn">YouTubeを読み込む</button>
 
-            // マイク＆ピッチ
-            micLevel: 0,
-            currentMidi: null,
-            pitchHistory: [],
-            popups: [],
+      <div class="field" style="margin-top:14px;">
+        <label>ローカル動画/音源（ボーカル分離対応）</label>
+        <input type="file" id="local-file" accept="audio/*,video/*" />
+      </div>
+      <div class="field">
+        <label>ボーカル音量（分離）: <span id="vocal-cut-val">100</span>%</label>
+        <input type="range" id="vocal-cut" min="0" max="100" value="100" />
+      </div>
+    </div>
 
-            // 採点統計
-            stats: {
-                singingFrames: 0,
-                stableFrames: 0,
-                inTuneFrames: 0,
-                shakuri: 0,
-                kobushi: 0,
-                vibrato: 0,
-                vibratoSec: 0,
-                fall: 0,
-                lastTech: { shakuri: 0, kobushi: 0, vibrato: 0, fall: 0 }
-            },
+    <!-- 2本同期モード -->
+    <div class="panel" id="panel-dual">
+      <div class="field">
+        <label>音楽動画（背景メイン）YouTube URL</label>
+        <input type="text" id="yt-music-url" placeholder="https://youtu.be/..." />
+      </div>
+      <div class="field">
+        <label>歌動画（ガイド用）YouTube URL</label>
+        <input type="text" id="yt-vocal-url" placeholder="https://youtu.be/..." />
+      </div>
+      <div class="field">
+        <label>歌動画の音量: <span id="dual-vocal-vol-val">35</span>%</label>
+        <input type="range" id="dual-vocal-vol" min="0" max="100" value="35" />
+      </div>
+      <div class="field">
+        <label>歌動画のズレ補正(ms): <span id="dual-offset-val">0</span></label>
+        <input type="range" id="dual-offset" min="-2000" max="2000" step="50" value="0" />
+      </div>
+      <button class="btn btn-primary" id="load-dual-btn">2本を同期して読み込む</button>
+    </div>
 
-            // YouTube
-            ytReady: false,
-            ytSingle: null,
-            ytVocal: null,
-            ytMusic: null,
+    <hr style="border-color:rgba(255,255,255,0.15); margin:16px 0;" />
 
-            // ローカル音源
-            localBuffer: null,
-            localSource: null,
-            localStartTime: 0,
-            localOffset: 0
-        };
+    <button class="btn btn-mic" id="mic-btn">マイクONにする</button>
+    <button class="btn btn-score" id="score-btn">採点して結果を見る</button>
+  </aside>
 
-        const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-        const freqToMidi = f => 69 + 12 * Math.log2(f / 440);
-        const midiToName = m => m === null ? '--' : `${NOTE_NAMES[((Math.round(m) % 12) + 12) % 12]}${Math.floor(Math.round(m) / 12) - 1}`;
+  <!-- 最下部 コントロールバー -->
+  <div id="bottom-bar">
+    <div class="time-area">
+      <div id="time-text">TIME 00:00</div>
+      <input type="range" id="seek-bar" min="0" max="100" value="0" />
+    </div>
+    <div class="center-controls">
+      <button class="metal-btn" id="restart-btn" title="最初から">|&lt;</button>
+      <button class="metal-btn" id="play-btn" title="再生 / 停止">&#9654;</button>
+    </div>
+    <div class="right-controls">
+      <div class="ctrl-group">
+        <div class="ctrl-label" id="tempo-label">TEMPO 0%</div>
+        <div class="ctrl-btns">
+          <button id="tempo-down">－</button>
+          <button id="tempo-up">＋</button>
+        </div>
+      </div>
+      <div class="ctrl-group">
+        <div class="ctrl-label" id="key-label">KEY 0</div>
+        <div class="ctrl-btns">
+          <button id="key-down">♭</button>
+          <button id="key-up">♯</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
-        function parseYouTubeId(url) {
-            if (!url) return null;
-            const m = url.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?|shorts)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/);
-            return m ? m[1] : null;
+  <!-- 採点結果モーダル -->
+  <div id="result-modal">
+    <div class="result-card">
+      <div style="font-size:14px;color:#93c5fd;">精密採点リザルト</div>
+      <div class="score-num" id="res-score">0.000</div>
+      <div style="font-size:15px;font-weight:700;" id="res-rank">RANK -</div>
+      <div class="tech-stats">
+        <div>しゃくり: <span id="res-shakuri">0</span>回</div>
+        <div>こぶし: <span id="res-kobushi">0</span>回</div>
+        <div>ビブラート: <span id="res-vib">0</span>回</div>
+        <div>フォール: <span id="res-fall">0</span>回</div>
+      </div>
+      <button class="btn btn-primary" id="res-close">閉じる</button>
+    </div>
+  </div>
+
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script>
+    // ---------- 状態管理 ----------
+    let mode = "single"; // single | dual | local
+    let ytBg = null, ytVocal = null, ytReady = false;
+    let isPlaying = false;
+    let tempoRate = 1.0;
+    let keyShift = 0;
+
+    // マイク・採点
+    let audioCtx = null, analyser = null, micStream = null, micOn = false;
+    let pitchHistory = []; // { midi, guideMidi, t }
+    let recentMidis = [];
+    let tech = { shakuri: 0, kobushi: 0, vib: 0, fall: 0 };
+    let lastTechTime = 0;
+    let totalSamples = 0, hitSamples = 0;
+
+    // ローカルボーカル分離
+    let localAudioCtx = null, localGainVocal = null;
+    const localVideo = document.getElementById("local-video");
+
+    // ---------- YouTube API ----------
+    function onYouTubeIframeAPIReady() { ytReady = true; }
+
+    function extractYouTubeId(url) {
+      if (!url) return "";
+      const m = url.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{11})/);
+      return m ? m[1] : "";
+    }
+
+    function destroyYT() {
+      if (ytBg) { try { ytBg.destroy(); } catch {} ytBg = null; }
+      if (ytVocal) { try { ytVocal.destroy(); } catch {} ytVocal = null; }
+      document.getElementById("yt-bg-wrap").innerHTML = '<div id="yt-bg-player"></div>';
+      document.getElementById("yt-vocal-wrap").innerHTML = '<div id="yt-vocal-player"></div>';
+      document.getElementById("yt-vocal-wrap").style.display = "none";
+    }
+
+    function createYTPlayer(elId, videoId, opts = {}) {
+      return new YT.Player(elId, {
+        videoId,
+        playerVars: {
+          autoplay: 1,
+          controls: 0,
+          rel: 0,
+          modestbranding: 1,
+          playsinline: 1,
+          ...opts
+        },
+        events: {
+          onReady: (e) => {
+            if (opts.volume !== undefined) e.target.setVolume(opts.volume);
+            e.target.setPlaybackRate(tempoRate);
+            e.target.playVideo();
+            isPlaying = true;
+            updatePlayBtn();
+          }
         }
+      });
+    }
 
-        function toast(msg, type = 'info') {
-            const box = document.getElementById('toast-container');
-            const styles = {
-                info: 'bg-slate-900/95 border-cyan-400/60 text-cyan-100',
-                ok: 'bg-emerald-950/95 border-emerald-400/60 text-emerald-100',
-                err: 'bg-rose-950/95 border-rose-500/60 text-rose-100'
-            };
-            const el = document.createElement('div');
-            el.className = `px-3.5 py-2 rounded-xl border text-xs font-bold shadow-lg transition-all duration-300 opacity-0 translate-x-3 ${styles[type] || styles.info}`;
-            el.textContent = msg;
-            box.appendChild(el);
-            requestAnimationFrame(() => el.classList.remove('opacity-0', 'translate-x-3'));
-            setTimeout(() => {
-                el.classList.add('opacity-0', 'translate-x-3');
-                setTimeout(() => el.remove(), 300);
-            }, 3000);
+    // ---------- メニュー制御 ----------
+    const drawer = document.getElementById("drawer");
+    const backdrop = document.getElementById("drawer-backdrop");
+    const openDrawer = () => { drawer.classList.add("open"); backdrop.style.display = "block"; };
+    const closeDrawer = () => { drawer.classList.remove("open"); backdrop.style.display = "none"; };
+    document.getElementById("menu-btn").onclick = openDrawer;
+    document.getElementById("drawer-close").onclick = closeDrawer;
+    backdrop.onclick = closeDrawer;
+
+    document.querySelectorAll(".mode-tab").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".mode-tab").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+      };
+    });
+
+    // ---------- YouTube 1本読込 ----------
+    document.getElementById("load-single-btn").onclick = () => {
+      const id = extractYouTubeId(document.getElementById("yt-single-url").value.trim());
+      if (!id) return alert("有効なYouTube URLを入力してください");
+      if (!ytReady) return alert("YouTube APIの読み込み中です。少し待って再度お試しください。");
+      localVideo.pause();
+      localVideo.removeAttribute("src");
+      destroyYT();
+      mode = "single";
+      document.getElementById("empty-hint").style.display = "none";
+      ytBg = createYTPlayer("yt-bg-player", id, { volume: 100 });
+      closeDrawer();
+    };
+
+    // ---------- YouTube 2本同期読込 ----------
+    document.getElementById("load-dual-btn").onclick = () => {
+      const musicId = extractYouTubeId(document.getElementById("yt-music-url").value.trim());
+      const vocalId = extractYouTubeId(document.getElementById("yt-vocal-url").value.trim());
+      if (!musicId || !vocalId) return alert("音楽動画と歌動画の両方のURLを入力してください");
+      if (!ytReady) return alert("YouTube APIの読み込み中です。");
+      localVideo.pause();
+      localVideo.removeAttribute("src");
+      destroyYT();
+      mode = "dual";
+      document.getElementById("empty-hint").style.display = "none";
+      const vVol = parseInt(document.getElementById("dual-vocal-vol").value, 10);
+      document.getElementById("yt-vocal-wrap").style.display = "block";
+      ytBg = createYTPlayer("yt-bg-player", musicId, { volume: 100 });
+      ytVocal = createYTPlayer("yt-vocal-player", vocalId, { volume: vVol });
+      closeDrawer();
+    };
+
+    document.getElementById("dual-vocal-vol").oninput = (e) => {
+      document.getElementById("dual-vocal-vol-val").textContent = e.target.value;
+      if (ytVocal && ytVocal.setVolume) ytVocal.setVolume(parseInt(e.target.value, 10));
+    };
+    document.getElementById("dual-offset").oninput = (e) => {
+      document.getElementById("dual-offset-val").textContent = e.target.value;
+    };
+
+    // ---------- ローカル動画・音源（簡易ボーカル分離） ----------
+    document.getElementById("local-file").onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      destroyYT();
+      mode = "local";
+      document.getElementById("empty-hint").style.display = "none";
+      const url = URL.createObjectURL(file);
+      localVideo.src = url;
+      localVideo.load();
+
+      if (!localAudioCtx) {
+        localAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const src = localAudioCtx.createMediaElementSource(localVideo);
+        const splitter = localAudioCtx.createChannelSplitter(2);
+        const merger = localAudioCtx.createChannelMerger(2);
+
+        const invR = localAudioCtx.createGain(); invR.gain.value = -1;
+        const karaokeBus = localAudioCtx.createGain(); karaokeBus.gain.value = 0.8;
+        const vocalBus = localAudioCtx.createGain(); vocalBus.gain.value = 1;
+        localGainVocal = vocalBus;
+
+        // サイド成分（伴奏）
+        src.connect(splitter);
+        splitter.connect(karaokeBus, 0);
+        splitter.connect(invR, 1);
+        invR.connect(karaokeBus);
+        karaokeBus.connect(merger, 0, 0);
+        karaokeBus.connect(merger, 0, 1);
+
+        // 原音（ボーカル含む）
+        src.connect(vocalBus);
+        vocalBus.connect(localAudioCtx.destination);
+        merger.connect(localAudioCtx.destination);
+      }
+      localAudioCtx.resume();
+      localVideo.play();
+      isPlaying = true;
+      updatePlayBtn();
+      closeDrawer();
+    };
+
+    document.getElementById("vocal-cut").oninput = (e) => {
+      const v = parseInt(e.target.value, 10);
+      document.getElementById("vocal-cut-val").textContent = v;
+      if (localGainVocal) localGainVocal.gain.value = v / 100;
+    };
+
+    // ---------- 再生・シーク・テンポ・キー ----------
+    function updatePlayBtn() {
+      document.getElementById("play-btn").innerHTML = isPlaying ? "&#10074;&#10074;" : "&#9654;";
+    }
+
+    document.getElementById("play-btn").onclick = () => {
+      if (mode === "local") {
+        if (localVideo.paused) { localVideo.play(); isPlaying = true; }
+        else { localVideo.pause(); isPlaying = false; }
+      } else if (ytBg) {
+        if (isPlaying) {
+          ytBg.pauseVideo();
+          if (ytVocal) ytVocal.pauseVideo();
+          isPlaying = false;
+        } else {
+          ytBg.playVideo();
+          if (ytVocal) ytVocal.playVideo();
+          isPlaying = true;
         }
+      }
+      updatePlayBtn();
+    };
 
-        // ==========================================
-        // 2. Web Audio API (マイク解析 ＆ ローカル音源分離)
-        // ==========================================
-        let audioCtx = null;
-        let micStream = null;
-        let analyser = null;
-        let localVocalGain = null;
-        let localMusicGain = null;
-        const timeBuf = new Float32Array(2048);
+    document.getElementById("restart-btn").onclick = () => {
+      if (mode === "local") localVideo.currentTime = 0;
+      else if (ytBg) {
+        ytBg.seekTo(0, true);
+        if (ytVocal) ytVocal.seekTo(0, true);
+      }
+      pitchHistory = [];
+      tech = { shakuri: 0, kobushi: 0, vib: 0, fall: 0 };
+      totalSamples = 0; hitSamples = 0;
+    };
 
-        function getAudioCtx() {
-            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            if (audioCtx.state === 'suspended') audioCtx.resume();
-            return audioCtx;
+    document.getElementById("seek-bar").oninput = (e) => {
+      const pct = parseFloat(e.target.value) / 100;
+      if (mode === "local" && localVideo.duration) {
+        localVideo.currentTime = localVideo.duration * pct;
+      } else if (ytBg && ytBg.getDuration) {
+        const dur = ytBg.getDuration();
+        if (dur) {
+          const t = dur * pct;
+          ytBg.seekTo(t, true);
+          if (ytVocal) {
+            const off = parseInt(document.getElementById("dual-offset").value, 10) / 1000;
+            ytVocal.seekTo(Math.max(0, t + off), true);
+          }
         }
+      }
+    };
 
-        async function toggleMic() {
-            const btn = document.getElementById('btn-mic');
-            const icon = document.getElementById('mic-icon');
-            const lbl = document.getElementById('mic-label');
+    function applyTempo() {
+      const pct = Math.round((tempoRate - 1) * 100);
+      document.getElementById("tempo-label").textContent = `TEMPO ${pct > 0 ? "+" : ""}${pct}%`;
+      if (mode === "local") localVideo.playbackRate = tempoRate;
+      if (ytBg && ytBg.setPlaybackRate) ytBg.setPlaybackRate(tempoRate);
+      if (ytVocal && ytVocal.setPlaybackRate) ytVocal.setPlaybackRate(tempoRate);
+    }
+    document.getElementById("tempo-down").onclick = () => { tempoRate = Math.max(0.5, +(tempoRate - 0.05).toFixed(2)); applyTempo(); };
+    document.getElementById("tempo-up").onclick = () => { tempoRate = Math.min(1.5, +(tempoRate + 0.05).toFixed(2)); applyTempo(); };
 
-            if (state.micActive) {
-                if (micStream) micStream.getTracks().forEach(t => t.stop());
-                state.micActive = false;
-                btn.className = 'flex items-center gap-2 px-4 h-10 rounded-xl font-bold text-xs sm:text-sm bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-600/25 transition active:scale-95';
-                icon.className = 'fa-solid fa-microphone-slash';
-                lbl.textContent = 'マイク OFF';
-                document.getElementById('mic-meter').style.width = '0%';
-                return;
-            }
+    document.getElementById("key-down").onclick = () => {
+      keyShift = Math.max(-6, keyShift - 1);
+      document.getElementById("key-label").textContent = `KEY ${keyShift > 0 ? "+" : ""}${keyShift}`;
+    };
+    document.getElementById("key-up").onclick = () => {
+      keyShift = Math.min(6, keyShift + 1);
+      document.getElementById("key-label").textContent = `KEY ${keyShift > 0 ? "+" : ""}${keyShift}`;
+    };
 
-            try {
-                const ctx = getAudioCtx();
-                micStream = await navigator.mediaDevices.getUserMedia({
-                    audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: false }
-                });
-                const src = ctx.createMediaStreamSource(micStream);
-                analyser = ctx.createAnalyser();
-                analyser.fftSize = 2048;
-                src.connect(analyser);
-
-                state.micActive = true;
-                btn.className = 'flex items-center gap-2 px-4 h-10 rounded-xl font-bold text-xs sm:text-sm bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/30 transition active:scale-95';
-                icon.className = 'fa-solid fa-microphone animate-pulse';
-                lbl.textContent = 'マイク ON';
-                toast('マイクON！歌うとリアルタイム採点が始まります', 'ok');
-            } catch (e) {
-                toast('マイクの使用が許可されませんでした。ブラウザ設定を確認してください。', 'err');
-            }
+    // ---------- マイク & ピッチ検出 ----------
+    document.getElementById("mic-btn").onclick = async () => {
+      const btn = document.getElementById("mic-btn");
+      if (!micOn) {
+        try {
+          micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const src = audioCtx.createMediaStreamSource(micStream);
+          analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 2048;
+          src.connect(analyser);
+          micOn = true;
+          btn.textContent = "マイクOFFにする";
+          btn.classList.add("on");
+        } catch (err) {
+          alert("マイクの使用が許可されませんでした。");
         }
+      } else {
+        if (micStream) micStream.getTracks().forEach(t => t.stop());
+        if (audioCtx) audioCtx.close();
+        micOn = false;
+        btn.textContent = "マイクONにする";
+        btn.classList.remove("on");
+      }
+    };
 
-        // 自己相関ピッチ検出
-        function detectPitch(buf, sr) {
-            let rms = 0;
-            for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
-            rms = Math.sqrt(rms / buf.length);
-            state.micLevel = Math.min(1, rms * 6);
-            if (rms < 0.015) return 0;
+    function autoCorrelate(buf, sampleRate) {
+      let rms = 0;
+      for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+      rms = Math.sqrt(rms / buf.length);
+      if (rms < 0.015) return -1;
 
-            const minLag = Math.floor(sr / 1050);
-            const maxLag = Math.floor(sr / 80);
-            let bestLag = -1, bestCorr = 0;
+      const size = buf.length;
+      const c = new Float32Array(size);
+      for (let i = 0; i < size; i++) {
+        for (let j = 0; j < size - i; j++) c[i] += buf[j] * buf[j + i];
+      }
+      let d = 0;
+      while (d < size - 1 && c[d] > c[d + 1]) d++;
+      let maxval = -1, maxpos = -1;
+      for (let i = d; i < size; i++) {
+        if (c[i] > maxval) { maxval = c[i]; maxpos = i; }
+      }
+      const T0 = maxpos;
+      if (T0 <= 0) return -1;
+      const freq = sampleRate / T0;
+      return (freq >= 80 && freq <= 1100) ? freq : -1;
+    }
 
-            for (let lag = minLag; lag < maxLag; lag++) {
-                let c = 0, n1 = 0, n2 = 0;
-                for (let i = 0; i < buf.length - lag; i += 2) {
-                    c += buf[i] * buf[i + lag];
-                    n1 += buf[i] * buf[i];
-                    n2 += buf[i + lag] * buf[i + lag];
-                }
-                const denom = Math.sqrt(n1 * n2);
-                const val = denom > 0 ? c / denom : 0;
-                if (val > bestCorr) { bestCorr = val; bestLag = lag; }
-            }
-            return (bestCorr > 0.78 && bestLag > 0) ? sr / bestLag : 0;
+    function freqToMidi(f) {
+      return 69 + 12 * Math.log2(f / 440);
+    }
+
+    function triggerTech(name) {
+      const now = performance.now();
+      if (now - lastTechTime < 900) return;
+      lastTechTime = now;
+      if (name === "しゃくり") tech.shakuri++;
+      if (name === "こぶし") tech.kobushi++;
+      if (name === "ビブラート") tech.vib++;
+      if (name === "フォール") tech.fall++;
+
+      const el = document.getElementById("tech-pop");
+      el.textContent = name + "！";
+      el.style.opacity = "1";
+      setTimeout(() => { el.style.opacity = "0"; }, 700);
+    }
+
+    // ---------- 描画ループ（音程バー & TIME更新） ----------
+    const canvas = document.getElementById("pitch-canvas");
+    const ctx = canvas.getContext("2d");
+    const buf = new Float32Array(2048);
+
+    function fmtTime(sec) {
+      sec = Math.max(0, Math.floor(sec || 0));
+      const m = String(Math.floor(sec / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function draw() {
+      canvas.width = canvas.clientWidth;
+      canvas.height = canvas.clientHeight;
+      const w = canvas.width, h = canvas.height;
+      const centerX = w * 0.5;
+
+      // 五線譜グリッド
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = "rgba(180, 215, 255, 0.25)";
+      ctx.lineWidth = 1;
+      for (let i = 1; i <= 10; i++) {
+        const y = (h / 11) * i;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+
+      // 現在の時間取得 & シークバー更新
+      let curTime = 0, dur = 0;
+      if (mode === "local") {
+        curTime = localVideo.currentTime || 0;
+        dur = localVideo.duration || 0;
+      } else if (ytBg && ytBg.getCurrentTime) {
+        curTime = ytBg.getCurrentTime() || 0;
+        dur = ytBg.getDuration() || 0;
+      }
+      document.getElementById("time-text").textContent = `TIME ${fmtTime(curTime)}`;
+      if (dur > 0) document.getElementById("seek-bar").value = (curTime / dur) * 100;
+
+      // ガイドバー（視覚用のメロディライン）
+      const barSpeed = 90; // px/sec
+      for (let i = -10; i <= 12; i++) {
+        const secSlot = Math.floor(curTime * 1.2) + i;
+        const x = centerX + (secSlot / 1.2 - curTime) * barSpeed;
+        const barW = barSpeed / 1.2 - 12;
+        if (x + barW < 0 || x > w) continue;
+        const pseudoMidi = 60 + ((Math.abs(secSlot * 7 + 3) % 10) - 4) + keyShift;
+        const y = h * 0.85 - (pseudoMidi - 52) * (h / 24);
+        const grad = ctx.createLinearGradient(0, y - 5, 0, y + 5);
+        if (x < centerX) {
+          grad.addColorStop(0, "rgba(140, 220, 255, 0.55)");
+          grad.addColorStop(1, "rgba(255, 255, 255, 0.35)");
+        } else {
+          grad.addColorStop(0, "#7dd3fc");
+          grad.addColorStop(1, "#e0f2fe");
         }
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, y - 4, barW, 8);
+      }
 
-        // ==========================================
-        // 3. テクニック検出 (こぶし・しゃくり・ビブラート・フォール)
-        // ==========================================
-        function addTech(type, label, color) {
-            const now = performance.now();
-            if (now - state.stats.lastTech[type] < 900) return;
-            state.stats.lastTech[type] = now;
-            state.stats[type]++;
+      // マイク音程検出
+      if (micOn && analyser) {
+        analyser.getFloatTimeDomainData(buf);
+        const freq = autoCorrelate(buf, audioCtx.sampleRate);
+        if (freq > 0) {
+          const midi = freqToMidi(freq);
+          const nowSlot = Math.floor(curTime * 1.2);
+          const guideMidi = 60 + ((Math.abs(nowSlot * 7 + 3) % 10) - 4) + keyShift;
+          pitchHistory.push({ xOffset: 0, midi });
+          recentMidis.push(midi);
+          if (recentMidis.length > 24) recentMidis.shift();
 
-            document.getElementById(`cnt-${type}`).textContent = state.stats[type];
-            const badge = document.getElementById(`badge-${type}`);
-            badge.classList.remove('badge-pop');
-            void badge.offsetWidth;
-            badge.classList.add('badge-pop');
+          totalSamples++;
+          if (Math.abs(midi - guideMidi) < 2.2) hitSamples++;
 
-            state.popups.push({
-                text: label,
-                color,
-                x: pitchCanvas.width * 0.72,
-                y: pitchCanvas.height * 0.48,
-                alpha: 1.0
-            });
+          // 簡易テクニック判定
+          if (recentMidis.length >= 12) {
+            const first = recentMidis[0], mid = recentMidis[6], last = recentMidis[recentMidis.length - 1];
+            const range = Math.max(...recentMidis) - Math.min(...recentMidis);
+            if (mid - first > 1.8 && Math.abs(last - mid) < 0.8) triggerTech("しゃくり");
+            else if (first - last > 2.2 && mid < first) triggerTech("フォール");
+            else if (range > 1.4 && Math.abs(last - first) < 0.5) triggerTech("こぶし");
+            else if (range > 0.6 && range <= 1.4) {
+              let turns = 0;
+              for (let k = 2; k < recentMidis.length; k++) {
+                if ((recentMidis[k] - recentMidis[k-1]) * (recentMidis[k-1] - recentMidis[k-2]) < 0) turns++;
+              }
+              if (turns >= 4) triggerTech("ビブラート");
+            }
+          }
         }
+      }
 
-        function analyzeTechniques(now) {
-            const recent = state.pitchHistory.filter(p => now - p.t < 650 && p.midi !== null);
-            if (recent.length < 10) return;
-            const m = recent.map(p => p.midi);
-            const len = m.length;
-
-            const startAvg = (m[0] + m[1] + m[2]) / 3;
-            const endAvg = (m[len - 1] + m[len - 2] + m[len - 3]) / 3;
-            const diff = endAvg - startAvg;
-
-            // しゃくり
-            if (diff >= 1.1 && diff <= 3.8 && Math.abs(m[len - 1] - m[len - 3]) < 0.35) {
-                addTech('shakuri', 'しゃくり！', '#34d399');
-            }
-            // フォール
-            if (diff <= -1.3 && diff >= -4.5 && Math.abs(m[0] - m[2]) < 0.35) {
-                addTech('fall', 'フォール！', '#38bdf8');
-            }
-            // こぶし
-            const s = m.slice(-14);
-            if (s.length >= 10) {
-                const span = Math.max(...s) - Math.min(...s);
-                if (Math.abs(s[0] - s[s.length - 1]) < 0.6 && span >= 1.25 && span <= 3.5) {
-                    addTech('kobushi', 'こぶし！', '#fbbf24');
-                }
-            }
-            // ビブラート
-            if (len >= 18) {
-                const avg = m.reduce((a, b) => a + b, 0) / len;
-                let cross = 0, maxDev = 0;
-                for (let i = 1; i < len; i++) {
-                    const p = m[i - 1] - avg, c = m[i] - avg;
-                    if ((p < 0 && c >= 0) || (p > 0 && c <= 0)) cross++;
-                    maxDev = Math.max(maxDev, Math.abs(c));
-                }
-                if (cross >= 4 && maxDev >= 0.25 && maxDev <= 1.2) {
-                    state.stats.vibratoSec += 0.016;
-                    addTech('vibrato', 'ビブラート！', '#e879f9');
-                }
-            }
-        }
-
-        // ==========================================
-        // 4. YouTube & ローカル音源制御
-        // ==========================================
-        window.onYouTubeIframeAPIReady = () => { state.ytReady = true; };
-
-        function showStage(target) {
-            ['stage-placeholder', 'yt-single-wrap', 'yt-dual-wrap', 'local-vis-canvas', 'local-file-label']
-                .forEach(id => document.getElementById(id).classList.add('hidden'));
-            if (target === 'single') document.getElementById('yt-single-wrap').classList.remove('hidden');
-            if (target === 'dual') document.getElementById('yt-dual-wrap').classList.remove('hidden');
-            if (target === 'local') {
-                document.getElementById('local-vis-canvas').classList.remove('hidden');
-                document.getElementById('local-file-label').classList.remove('hidden');
-            }
-        }
-
-        function setPlayIcon(playing) {
-            state.isPlaying = playing;
-            document.getElementById('play-icon').className = playing ? 'fa-solid fa-pause' : 'fa-solid fa-play';
-        }
-
-        // YouTube 1本読み込み
-        document.getElementById('btn-load-single').addEventListener('click', () => {
-            const id = parseYouTubeId(document.getElementById('input-yt-single').value);
-            if (!id) return toast('有効なYouTube URLを入力してください', 'err');
-            if (!state.ytReady) return toast('YouTube読み込み中です。数秒後にお試しください', 'info');
-
-            stopLocal();
-            state.mode = 'single';
-            showStage('single');
-            document.getElementById('mix-controls').classList.add('hidden');
-
-            if (state.ytSingle) {
-                state.ytSingle.loadVideoById(id);
-            } else {
-                state.ytSingle = new YT.Player('yt-single-player', {
-                    videoId: id,
-                    playerVars: { autoplay: 1, playsinline: 1, rel: 0 },
-                    events: {
-                        onStateChange: e => {
-                            if (e.data === YT.PlayerState.PLAYING) setPlayIcon(true);
-                            if (e.data === YT.PlayerState.PAUSED) setPlayIcon(false);
-                            if (e.data === YT.PlayerState.ENDED) { setPlayIcon(false); showResult(); }
-                        }
-                    }
-                });
-            }
-            resetScoring();
-            toast('動画を読み込みました', 'ok');
+      // 自分の音程軌跡を左へ流す
+      for (let i = pitchHistory.length - 1; i >= 0; i--) {
+        pitchHistory[i].xOffset += 2.2;
+        if (centerX - pitchHistory[i].xOffset < 0) pitchHistory.splice(i, 1);
+      }
+      if (pitchHistory.length > 1) {
+        ctx.strokeStyle = "#00ff5e";
+        ctx.lineWidth = 3.5;
+        ctx.shadowColor = "#00ff5e";
+        ctx.shadowBlur = 6;
+        ctx.beginPath();
+        pitchHistory.forEach((pt, idx) => {
+          const px = centerX - pt.xOffset;
+          const py = h * 0.85 - (pt.midi - 52) * (h / 24);
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
         });
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
 
-        // YouTube 2本同期読み込み
-        document.getElementById('btn-load-dual').addEventListener('click', () => {
-            const vId = parseYouTubeId(document.getElementById('input-yt-vocal').value);
-            const mId = parseYouTubeId(document.getElementById('input-yt-music').value);
-            if (!vId || !mId) return toast('歌あり動画と伴奏動画の両方のURLを入力してください', 'err');
-            if (!state.ytReady) return toast('YouTube読み込み中です', 'info');
+      // 一致率バッジ
+      if (totalSamples > 0) {
+        const pct = Math.min(100, Math.round((hitSamples / totalSamples) * 100));
+        document.getElementById("pitch-badge").textContent = `♪ ${pct}%`;
+      }
 
-            stopLocal();
-            state.mode = 'dual';
-            showStage('dual');
-            document.getElementById('mix-controls').classList.remove('hidden');
-            document.getElementById('mix-controls').classList.add('flex');
-            document.getElementById('sync-offset-wrap').classList.remove('hidden');
-            document.getElementById('sync-offset-wrap').classList.add('flex');
+      // 赤い再生ライン
+      ctx.strokeStyle = "#ff2a2a";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(centerX, 0);
+      ctx.lineTo(centerX, h);
+      ctx.stroke();
 
-            if (state.ytMusic) {
-                state.ytMusic.cueVideoById(mId);
-                state.ytVocal.cueVideoById(vId);
-            } else {
-                state.ytMusic = new YT.Player('yt-dual-music', {
-                    videoId: mId,
-                    playerVars: { playsinline: 1, rel: 0 },
-                    events: {
-                        onStateChange: e => {
-                            if (e.data === YT.PlayerState.ENDED) {
-                                if (state.ytVocal && state.ytVocal.pauseVideo) state.ytVocal.pauseVideo();
-                                setPlayIcon(false);
-                                showResult();
-                            }
-                        }
-                    }
-                });
-                state.ytVocal = new YT.Player('yt-dual-vocal', {
-                    videoId: vId,
-                    playerVars: { playsinline: 1, rel: 0 }
-                });
-            }
-            resetScoring();
-            setPlayIcon(false);
-            toast('2本の動画をセットしました。再生ボタンを押してください', 'ok');
-        });
+      requestAnimationFrame(draw);
+    }
+    draw();
 
-        // ローカル音源ファイル読み込み
-        document.getElementById('input-local-file').addEventListener('change', async e => {
-            const file = e.target.files[0];
-            if (!file) return;
-            try {
-                stopLocal();
-                const ctx = getAudioCtx();
-                state.localBuffer = await ctx.decodeAudioData(await file.arrayBuffer());
-                state.localOffset = 0;
-                state.mode = 'local';
-                showStage('local');
-                document.getElementById('local-file-label').textContent = `音源分離モード: ${file.name}`;
-                document.getElementById('mix-controls').classList.remove('hidden');
-                document.getElementById('mix-controls').classList.add('flex');
-                document.getElementById('sync-offset-wrap').classList.add('hidden');
-                resetScoring();
-                setPlayIcon(false);
-                toast('音源を読み込みました！再生ボタンでスタート', 'ok');
-            } catch {
-                toast('音声ファイルの読み込みに失敗しました', 'err');
-            }
-        });
+    // ---------- 採点リザルト ----------
+    document.getElementById("score-btn").onclick = () => {
+      const base = totalSamples > 0 ? (hitSamples / totalSamples) * 88 : 0;
+      const bonus = Math.min(12, tech.shakuri * 1.2 + tech.kobushi * 1.5 + tech.vib * 1.8 + tech.fall * 1.0);
+      const score = Math.min(100, base + bonus).toFixed(3);
+      let rank = "C";
+      if (score >= 95) rank = "SSS";
+      else if (score >= 90) rank = "SS";
+      else if (score >= 85) rank = "S";
+      else if (score >= 78) rank = "A";
+      else if (score >= 68) rank = "B";
 
-        function playLocal() {
-            if (!state.localBuffer) return;
-            const ctx = getAudioCtx();
-            const src = ctx.createBufferSource();
-            src.buffer = state.localBuffer;
-            src.playbackRate.value = state.speed;
-
-            const splitter = ctx.createChannelSplitter(2);
-            const invR = ctx.createGain(); invR.gain.value = -1;
-            const musicSum = ctx.createGain();
-            localMusicGain = ctx.createGain();
-            localMusicGain.gain.value = document.getElementById('slider-music-vol').value / 100;
-
-            const vocalFilter = ctx.createBiquadFilter();
-            vocalFilter.type = 'bandpass';
-            vocalFilter.frequency.value = 1100;
-            vocalFilter.Q.value = 0.7;
-            localVocalGain = ctx.createGain();
-            localVocalGain.gain.value = document.getElementById('slider-vocal-vol').value / 100;
-
-            src.connect(splitter);
-            splitter.connect(musicSum, 0);
-            splitter.connect(invR, 1);
-            invR.connect(musicSum);
-            musicSum.connect(localMusicGain);
-            localMusicGain.connect(ctx.destination);
-
-            splitter.connect(vocalFilter, 0);
-            splitter.connect(vocalFilter, 1);
-            vocalFilter.connect(localVocalGain);
-            localVocalGain.connect(ctx.destination);
-
-            src.onended = () => {
-                if (state.isPlaying && state.mode === 'local') {
-                    setPlayIcon(false);
-                    state.localOffset = 0;
-                    showResult();
-                }
-            };
-
-            src.start(0, state.localOffset % state.localBuffer.duration);
-            state.localSource = src;
-            state.localStartTime = ctx.currentTime;
-            setPlayIcon(true);
-        }
-
-        function stopLocal(pause = false) {
-            if (state.localSource) {
-                try { state.localSource.stop(); } catch {}
-                state.localSource = null;
-            }
-            if (pause && audioCtx) {
-                state.localOffset += (audioCtx.currentTime - state.localStartTime) * state.speed;
-            } else {
-                state.localOffset = 0;
-            }
-            setPlayIcon(false);
-        }
-
-        // 再生 / 一時停止ボタン
-        document.getElementById('btn-play-pause').addEventListener('click', () => {
-            if (state.mode === 'single' && state.ytSingle && state.ytSingle.playVideo) {
-                state.isPlaying ? state.ytSingle.pauseVideo() : state.ytSingle.playVideo();
-            } else if (state.mode === 'dual' && state.ytMusic && state.ytVocal) {
-                if (state.isPlaying) {
-                    state.ytMusic.pauseVideo();
-                    state.ytVocal.pauseVideo();
-                    setPlayIcon(false);
-                } else {
-                    state.ytMusic.setVolume(Number(document.getElementById('slider-music-vol').value));
-                    state.ytVocal.setVolume(Number(document.getElementById('slider-vocal-vol').value));
-                    state.ytMusic.setPlaybackRate(state.speed);
-                    state.ytVocal.setPlaybackRate(state.speed);
-                    const base = state.ytMusic.getCurrentTime ? state.ytMusic.getCurrentTime() : 0;
-                    state.ytVocal.seekTo(Math.max(0, base + state.syncOffsetMs / 1000), true);
-                    state.ytMusic.playVideo();
-                    state.ytVocal.playVideo();
-                    setPlayIcon(true);
-                }
-            } else if (state.mode === 'local' && state.localBuffer) {
-                state.isPlaying ? stopLocal(true) : playLocal();
-            }
-        });
-
-        // 最初からボタン
-        document.getElementById('btn-restart').addEventListener('click', () => {
-            resetScoring();
-            if (state.mode === 'single' && state.ytSingle && state.ytSingle.seekTo) {
-                state.ytSingle.seekTo(0, true);
-                state.ytSingle.playVideo();
-            } else if (state.mode === 'dual' && state.ytMusic && state.ytVocal) {
-                state.ytMusic.seekTo(0, true);
-                state.ytVocal.seekTo(Math.max(0, state.syncOffsetMs / 1000), true);
-                state.ytMusic.playVideo();
-                state.ytVocal.playVideo();
-                setPlayIcon(true);
-            } else if (state.mode === 'local' && state.localBuffer) {
-                stopLocal(false);
-                playLocal();
-            }
-        });
-
-        // ==========================================
-        // 5. 60fps リアルタイム音程バー描画
-        // ==========================================
-        const pitchCanvas = document.getElementById('pitch-canvas');
-        const pCtx = pitchCanvas.getContext('2d');
-        const visCanvas = document.getElementById('local-vis-canvas');
-        const vCtx = visCanvas.getContext('2d');
-
-        function resizeCanvas() {
-            const r = pitchCanvas.parentElement.getBoundingClientRect();
-            pitchCanvas.width = r.width;
-            pitchCanvas.height = r.height;
-            const vr = visCanvas.parentElement.getBoundingClientRect();
-            visCanvas.width = vr.width;
-            visCanvas.height = vr.height;
-        }
-        window.addEventListener('resize', resizeCanvas);
-        resizeCanvas();
-
-        function midiToY(midi, h) {
-            const minM = 48 + state.keyOffset; // C3
-            const maxM = 84 + state.keyOffset; // C6
-            const ratio = (midi - minM) / (maxM - minM);
-            return h - Math.max(0.06, Math.min(0.94, ratio)) * h;
-        }
-
-        function loop() {
-            requestAnimationFrame(loop);
-            const now = performance.now();
-
-            if (state.micActive && analyser) {
-                analyser.getFloatTimeDomainData(timeBuf);
-                const freq = detectPitch(timeBuf, audioCtx.sampleRate);
-                state.currentMidi = freq > 0 ? freqToMidi(freq) : null;
-
-                document.getElementById('mic-meter').style.width = `${Math.round(state.micLevel * 100)}%`;
-                document.getElementById('live-note').textContent = midiToName(state.currentMidi);
-
-                let stable = false;
-                if (state.currentMidi !== null) {
-                    state.stats.singingFrames++;
-                    const prev = state.pitchHistory[state.pitchHistory.length - 1];
-                    const distToSemitone = Math.abs(state.currentMidi - Math.round(state.currentMidi));
-                    if (distToSemitone < 0.25) state.stats.inTuneFrames++;
-                    if (prev && prev.midi !== null && Math.abs(state.currentMidi - prev.midi) < 0.4) {
-                        stable = true;
-                        state.stats.stableFrames++;
-                    }
-                    analyzeTechniques(now);
-                }
-
-                state.pitchHistory.push({ t: now, midi: state.currentMidi, stable });
-                if (state.pitchHistory.length > 320) state.pitchHistory.shift();
-
-                if (state.stats.singingFrames > 15) {
-                    const est = calcScores().total;
-                    document.getElementById('live-score').textContent = est.toFixed(1);
-                }
-            }
-
-            drawPitchBar(now);
-            if (state.mode === 'local') drawLocalVis();
-        }
-
-        function drawPitchBar(now) {
-            const w = pitchCanvas.width, h = pitchCanvas.height;
-            const headX = w * 0.72;
-            const pxPerSec = 135;
-
-            pCtx.clearRect(0, 0, w, h);
-
-            // C3, C4, C5, C6 グリッド線
-            pCtx.font = '10px Inter, sans-serif';
-            [48, 60, 72, 84].forEach(m => {
-                const y = midiToY(m + state.keyOffset, h);
-                pCtx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
-                pCtx.beginPath();
-                pCtx.moveTo(0, y);
-                pCtx.lineTo(w, y);
-                pCtx.stroke();
-                pCtx.fillStyle = 'rgba(148, 163, 184, 0.45)';
-                pCtx.fillText(midiToName(m + state.keyOffset), 6, y - 3);
-            });
-
-            // 現在位置ライン
-            pCtx.strokeStyle = 'rgba(34, 211, 238, 0.45)';
-            pCtx.lineWidth = 1.5;
-            pCtx.beginPath();
-            pCtx.moveTo(headX, 0);
-            pCtx.lineTo(headX, h);
-            pCtx.stroke();
-
-            // ユーザーの声の軌跡
-            pCtx.lineWidth = 3.5;
-            pCtx.lineCap = 'round';
-            for (let i = 1; i < state.pitchHistory.length; i++) {
-                const a = state.pitchHistory[i - 1], b = state.pitchHistory[i];
-                if (a.midi === null || b.midi === null || b.t - a.t > 120) continue;
-                const x1 = headX - ((now - a.t) / 1000) * pxPerSec;
-                const x2 = headX - ((now - b.t) / 1000) * pxPerSec;
-                if (x2 < 0) continue;
-                pCtx.strokeStyle = b.stable ? '#fde047' : '#22d3ee';
-                pCtx.beginPath();
-                pCtx.moveTo(x1, midiToY(a.midi, h));
-                pCtx.lineTo(x2, midiToY(b.midi, h));
-                pCtx.stroke();
-            }
-
-            // テクニックポップアップ
-            for (let i = state.popups.length - 1; i >= 0; i--) {
-                const p = state.popups[i];
-                p.y -= 1.2;
-                p.alpha -= 0.02;
-                if (p.alpha <= 0) { state.popups.splice(i, 1); continue; }
-                pCtx.globalAlpha = p.alpha;
-                pCtx.font = '900 16px "Noto Sans JP", sans-serif';
-                pCtx.fillStyle = p.color;
-                pCtx.fillText(p.text, p.x + 10, p.y);
-            }
-            pCtx.globalAlpha = 1;
-        }
-
-        function drawLocalVis() {
-            const w = visCanvas.width, h = visCanvas.height;
-            vCtx.fillStyle = '#07090e';
-            vCtx.fillRect(0, 0, w, h);
-            const bars = 28, bw = w / bars;
-            for (let i = 0; i < bars; i++) {
-                const wave = Math.sin(performance.now() * 0.004 + i * 0.45) * 0.5 + 0.5;
-                const amp = (state.micLevel * 0.75 + (state.isPlaying ? 0.25 : 0.04)) * wave * h * 0.65;
-                vCtx.fillStyle = i % 2 === 0 ? 'rgba(34, 211, 238, 0.5)' : 'rgba(232, 121, 249, 0.5)';
-                vCtx.fillRect(i * bw + 3, h - amp, bw - 6, amp);
-            }
-        }
-
-        // ==========================================
-        // 6. 精密採点計算 ＆ リザルトモーダル
-        // ==========================================
-        function calcScores() {
-            const s = state.stats;
-            const n = Math.max(1, s.singingFrames);
-            const pitch = s.singingFrames > 10 ? Math.min(100, (s.inTuneFrames / n) * 105 + 22) : 0;
-            const stability = s.singingFrames > 10 ? Math.min(100, (s.stableFrames / n) * 98 + 15) : 0;
-            const expression = s.singingFrames > 10 ? Math.min(100, 58 + s.shakuri * 7 + s.kobushi * 9 + s.fall * 7) : 0;
-            const vibrato = s.singingFrames > 10 ? Math.min(100, 55 + s.vibrato * 9 + s.vibratoSec * 5) : 0;
-            const rhythm = s.singingFrames > 10 ? Math.min(100, 68 + (s.stableFrames / n) * 30) : 0;
-            const total = pitch * 0.35 + stability * 0.20 + expression * 0.15 + vibrato * 0.15 + rhythm * 0.15;
-            return { pitch, stability, expression, vibrato, rhythm, total: Math.min(100, total) };
-        }
-
-        function showResult() {
-            const sc = calcScores();
-            let rank = 'C';
-            if (sc.total >= 97) rank = 'SSS';
-            else if (sc.total >= 93) rank = 'SS';
-            else if (sc.total >= 88) rank = 'S';
-            else if (sc.total >= 80) rank = 'A';
-            else if (sc.total >= 70) rank = 'B';
-
-            document.getElementById('res-rank').textContent = rank;
-            document.getElementById('res-shakuri').textContent = `${state.stats.shakuri}回`;
-            document.getElementById('res-kobushi').textContent = `${state.stats.kobushi}回`;
-            document.getElementById('res-vibrato').textContent = `${state.stats.vibrato}回`;
-            document.getElementById('res-fall').textContent = `${state.stats.fall}回`;
-
-            const items = [
-                { name: '音程', val: sc.pitch, col: 'bg-cyan-400' },
-                { name: '安定性', val: sc.stability, col: 'bg-emerald-400' },
-                { name: '表現力', val: sc.expression, col: 'bg-amber-400' },
-                { name: 'ビブラート＆ロングトーン', val: sc.vibrato, col: 'bg-fuchsia-400' },
-                { name: 'リズム', val: sc.rhythm, col: 'bg-sky-400' }
-            ];
-            document.getElementById('res-bars').innerHTML = items.map(it => `
-                <div>
-                    <div class="flex justify-between mb-0.5"><span class="text-slate-300">${it.name}</span><span class="font-bold text-white">${Math.round(it.val)}</span></div>
-                    <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden"><div class="h-full ${it.col}" style="width:${Math.round(it.val)}%"></div></div>
-                </div>
-            `).join('');
-
-            const modal = document.getElementById('result-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-
-            let cur = 0;
-            const step = sc.total / 30;
-            const timer = setInterval(() => {
-                cur += step;
-                if (cur >= sc.total) { cur = sc.total; clearInterval(timer); }
-                document.getElementById('res-score').textContent = cur.toFixed(3);
-            }, 20);
-
-            drawRadar([sc.pitch, sc.stability, sc.expression, sc.vibrato, sc.rhythm]);
-        }
-
-        function drawRadar(vals) {
-            const c = document.getElementById('radar-canvas'), ctx = c.getContext('2d');
-            const cx = c.width / 2, cy = c.height / 2, r = 88;
-            const labels = ['音程', '安定性', '表現力', 'ビブラート', 'リズム'];
-            ctx.clearRect(0, 0, c.width, c.height);
-
-            for (let l = 1; l <= 4; l++) {
-                ctx.beginPath();
-                const lr = (r / 4) * l;
-                for (let i = 0; i < 5; i++) {
-                    const a = (Math.PI * 2 * i) / 5 - Math.PI / 2;
-                    i === 0 ? ctx.moveTo(cx + Math.cos(a) * lr, cy + Math.sin(a) * lr) : ctx.lineTo(cx + Math.cos(a) * lr, cy + Math.sin(a) * lr);
-                }
-                ctx.closePath();
-                ctx.strokeStyle = 'rgba(148,163,184,0.22)';
-                ctx.stroke();
-            }
-
-            ctx.beginPath();
-            for (let i = 0; i < 5; i++) {
-                const a = (Math.PI * 2 * i) / 5 - Math.PI / 2;
-                const vr = (Math.max(10, vals[i]) / 100) * r;
-                i === 0 ? ctx.moveTo(cx + Math.cos(a) * vr, cy + Math.sin(a) * vr) : ctx.lineTo(cx + Math.cos(a) * vr, cy + Math.sin(a) * vr);
-            }
-            ctx.closePath();
-            ctx.fillStyle = 'rgba(34,211,238,0.3)';
-            ctx.fill();
-            ctx.strokeStyle = '#22d3ee';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-
-            ctx.fillStyle = '#e2e8f0';
-            ctx.font = 'bold 11px "Noto Sans JP", sans-serif';
-            ctx.textAlign = 'center';
-            for (let i = 0; i < 5; i++) {
-                const a = (Math.PI * 2 * i) / 5 - Math.PI / 2;
-                ctx.fillText(labels[i], cx + Math.cos(a) * (r + 20), cy + Math.sin(a) * (r + 16) + 4);
-            }
-        }
-
-        function resetScoring() {
-            state.stats = {
-                singingFrames: 0, stableFrames: 0, inTuneFrames: 0,
-                shakuri: 0, kobushi: 0, vibrato: 0, vibratoSec: 0, fall: 0,
-                lastTech: { shakuri: 0, kobushi: 0, vibrato: 0, fall: 0 }
-            };
-            state.pitchHistory = [];
-            ['cnt-shakuri', 'cnt-kobushi', 'cnt-vibrato', 'cnt-fall'].forEach(id => document.getElementById(id).textContent = '0');
-            document.getElementById('live-score').textContent = '0.0';
-        }
-
-        // ==========================================
-        // 7. UIイベント登録
-        // ==========================================
-        document.getElementById('tab-single').addEventListener('click', () => {
-            document.getElementById('tab-single').className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-cyan-500 text-slate-950';
-            document.getElementById('tab-dual').className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white';
-            document.getElementById('setup-single').classList.remove('hidden');
-            document.getElementById('setup-single').classList.add('flex');
-            document.getElementById('setup-dual').classList.add('hidden');
-            document.getElementById('setup-dual').classList.remove('flex');
-        });
-
-        document.getElementById('tab-dual').addEventListener('click', () => {
-            document.getElementById('tab-dual').className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-fuchsia-500 text-white';
-            document.getElementById('tab-single').className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white';
-            document.getElementById('setup-dual').classList.remove('hidden');
-            document.getElementById('setup-dual').classList.add('flex');
-            document.getElementById('setup-single').classList.add('hidden');
-            document.getElementById('setup-single').classList.remove('flex');
-        });
-
-        document.getElementById('btn-toggle-vocal-pip').addEventListener('click', () => {
-            state.vocalPipVisible = !state.vocalPipVisible;
-            const box = document.getElementById('yt-vocal-box');
-            box.classList.toggle('opacity-0', !state.vocalPipVisible);
-            box.classList.toggle('pointer-events-none', !state.vocalPipVisible);
-            document.getElementById('btn-toggle-vocal-pip').innerHTML = state.vocalPipVisible
-                ? '<i class="fa-solid fa-eye-slash mr-1"></i>歌動画を隠す'
-                : '<i class="fa-solid fa-eye mr-1"></i>歌動画を表示';
-        });
-
-        document.getElementById('btn-mic').addEventListener('click', toggleMic);
-        document.getElementById('btn-finish').addEventListener('click', showResult);
-        document.getElementById('btn-close-res').addEventListener('click', () => {
-            document.getElementById('result-modal').classList.add('hidden');
-            document.getElementById('result-modal').classList.remove('flex');
-        });
-        document.getElementById('btn-retry').addEventListener('click', () => {
-            document.getElementById('result-modal').classList.add('hidden');
-            document.getElementById('result-modal').classList.remove('flex');
-            document.getElementById('btn-restart').click();
-        });
-
-        // キー・速度・音量・ズレ
-        document.getElementById('btn-key-down').addEventListener('click', () => {
-            state.keyOffset = Math.max(-6, state.keyOffset - 1);
-            document.getElementById('key-val').textContent = state.keyOffset > 0 ? `+${state.keyOffset}` : state.keyOffset;
-        });
-        document.getElementById('btn-key-up').addEventListener('click', () => {
-            state.keyOffset = Math.min(6, state.keyOffset + 1);
-            document.getElementById('key-val').textContent = state.keyOffset > 0 ? `+${state.keyOffset}` : state.keyOffset;
-        });
-        document.getElementById('slider-speed').addEventListener('input', e => {
-            state.speed = Number(e.target.value);
-            document.getElementById('speed-val').textContent = `${state.speed.toFixed(2)}x`;
-            if (state.ytSingle && state.ytSingle.setPlaybackRate) state.ytSingle.setPlaybackRate(state.speed);
-            if (state.ytMusic && state.ytMusic.setPlaybackRate) state.ytMusic.setPlaybackRate(state.speed);
-            if (state.ytVocal && state.ytVocal.setPlaybackRate) state.ytVocal.setPlaybackRate(state.speed);
-            if (state.localSource) state.localSource.playbackRate.value = state.speed;
-        });
-        document.getElementById('slider-vocal-vol').addEventListener('input', e => {
-            const v = Number(e.target.value);
-            if (state.ytVocal && state.ytVocal.setVolume) state.ytVocal.setVolume(v);
-            if (localVocalGain) localVocalGain.gain.value = v / 100;
-        });
-        document.getElementById('slider-music-vol').addEventListener('input', e => {
-            const v = Number(e.target.value);
-            if (state.ytMusic && state.ytMusic.setVolume) state.ytMusic.setVolume(v);
-            if (localMusicGain) localMusicGain.gain.value = v / 100;
-        });
-        document.getElementById('slider-offset').addEventListener('input', e => {
-            state.syncOffsetMs = Number(e.target.value);
-            document.getElementById('offset-val').textContent = `${state.syncOffsetMs}ms`;
-        });
-
-        window.onload = () => { resizeCanvas(); loop(); };
-    })();
-    </script>
+      document.getElementById("res-score").textContent = score;
+      document.getElementById("res-rank").textContent = `RANK ${rank}`;
+      document.getElementById("res-shakuri").textContent = tech.shakuri;
+      document.getElementById("res-kobushi").textContent = tech.kobushi;
+      document.getElementById("res-vib").textContent = tech.vib;
+      document.getElementById("res-fall").textContent = tech.fall;
+      closeDrawer();
+      document.getElementById("result-modal").classList.add("show");
+    };
+    document.getElementById("res-close").onclick = () => {
+      document.getElementById("result-modal").classList.remove("show");
+    };
+  </script>
 </body>
 </html>
