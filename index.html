@@ -3,835 +3,2166 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>シンプル精密カラオケ（高精度判定版）</title>
+  <title>TubeShelf - YouTubeブックマーク管理</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    /* =====================================================================
+       基本変数・デザインシステム（白ベースのクリーンなライトテーマ）
+       ===================================================================== */
+    :root {
+      --bg-app: #f6f7f9;
+      --bg-surface: #ffffff;
+      --bg-sidebar: #ffffff;
+      --bg-hover: #f1f3f6;
+      --bg-active: #eef4ff;
+
+      --text-primary: #1a1f2c;
+      --text-secondary: #5a6475;
+      --text-muted: #8b95a5;
+
+      --border-color: #e4e7ec;
+      --border-strong: #d0d5dd;
+
+      --accent: #e03131; /* 落ち着いたレッド */
+      --accent-hover: #c92a2a;
+      --accent-soft: #fff0f0;
+
+      --blue: #2563eb;
+      --blue-hover: #1d4ed8;
+      --blue-soft: #eff6ff;
+
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+
+      --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.05);
+      --shadow-md: 0 4px 12px rgba(16, 24, 40, 0.08);
+      --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.14);
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --radius-pill: 999px;
+
+      --sidebar-width: 268px;
+      --header-height: 64px;
+      --transition: 0.18s ease;
+    }
+
+    /* リセット & ベース */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
     html, body {
-      width: 100%; height: 100%;
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "BIZ UDPGothic", Meiryo, sans-serif;
+      color: var(--text-primary);
+      background-color: var(--bg-app);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      color: inherit;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    /* スクロールバー控えめ化 */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #d0d5dd;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #b8c0cc;
+    }
+
+    /* =====================================================================
+       アプリ全体レイアウト（2カラム構成）
+       ===================================================================== */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+      width: 100%;
+    }
+
+    /* サイドバー背景オーバーレイ（モバイル用） */
+    .sidebar-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.35);
+      z-index: 40;
+      backdrop-filter: blur(2px);
+    }
+    .sidebar-overlay.open {
+      display: block;
+    }
+
+    /* サイドバー */
+    .sidebar {
+      width: var(--sidebar-width);
+      flex-shrink: 0;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      z-index: 50;
+      transition: transform 0.25s ease;
+    }
+
+    .sidebar-header {
+      height: var(--header-height);
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-color);
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .sidebar-close-btn {
+      display: none;
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-sm);
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+    }
+    .sidebar-close-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    .sidebar-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 12px;
+    }
+
+    .nav-section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 10px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      letter-spacing: 0.05em;
+    }
+
+    .nav-add-folder-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--blue);
+      transition: background var(--transition);
+    }
+    .nav-add-folder-btn:hover {
+      background: var(--blue-soft);
+    }
+
+    .folder-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .folder-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 10px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      color: var(--text-secondary);
+      transition: background var(--transition), color var(--transition);
+      user-select: none;
+      position: relative;
+    }
+    .folder-item:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+    .folder-item.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .folder-icon {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+    }
+
+    .folder-name {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
       overflow: hidden;
-      background: #000;
-      font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+      text-overflow: ellipsis;
+      font-size: 14px;
+    }
+
+    .folder-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-hover);
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+    .folder-item.active .folder-badge {
+      background: rgba(224, 49, 49, 0.14);
+      color: var(--accent);
+    }
+
+    .folder-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      opacity: 0;
+      transition: opacity var(--transition);
+    }
+    .folder-item:hover .folder-actions,
+    .folder-item.active .folder-actions,
+    .folder-item:focus-within .folder-actions {
+      opacity: 1;
+    }
+
+    .icon-btn-sm {
+      width: 24px;
+      height: 24px;
+      border-radius: 5px;
+      display: grid;
+      place-items: center;
+      color: var(--text-muted);
+      transition: background var(--transition), color var(--transition);
+    }
+    .icon-btn-sm:hover {
+      background: rgba(0, 0, 0, 0.06);
+      color: var(--text-primary);
+    }
+    .icon-btn-sm.danger:hover {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    /* サイドバー下部（バックアップ） */
+    .sidebar-footer {
+      border-top: 1px solid var(--border-color);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+      background: #fafbfc;
+    }
+
+    .footer-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 0 4px 2px;
+    }
+
+    .footer-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .btn-subtle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      transition: all var(--transition);
+    }
+    .btn-subtle:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+      background: var(--bg-hover);
+    }
+
+    /* =====================================================================
+       メインエリア
+       ===================================================================== */
+    .main-area {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      height: var(--header-height);
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-color);
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .menu-toggle-btn {
+      display: none;
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-color);
+      align-items: center;
+      justify-content: center;
+      color: var(--text-primary);
+      flex-shrink: 0;
+    }
+    .menu-toggle-btn:hover {
+      background: var(--bg-hover);
+    }
+
+    .current-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .current-count {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: var(--bg-app);
+      border: 1px solid var(--border-color);
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      flex-shrink: 0;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .search-box {
+      position: relative;
+      width: 240px;
+    }
+    .search-box svg {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+    .search-input {
+      width: 100%;
+      padding: 8px 30px 8px 34px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-color);
+      background: var(--bg-app);
+      color: var(--text-primary);
+      font-size: 13px;
+      transition: all var(--transition);
+      outline: none;
+    }
+    .search-input:focus {
+      background: var(--bg-surface);
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+    .search-clear-btn {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+    }
+    .search-clear-btn.visible {
+      display: flex;
+    }
+    .search-clear-btn:hover {
+      background: var(--border-color);
+      color: var(--text-primary);
+    }
+
+    /* プライマリボタン */
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 16px;
+      border-radius: var(--radius-pill);
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 2px 6px rgba(224, 49, 49, 0.25);
+      transition: background var(--transition), transform 0.1s ease, box-shadow var(--transition);
+      white-space: nowrap;
+    }
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      box-shadow: 0 4px 10px rgba(224, 49, 49, 0.3);
+    }
+    .btn-primary:active {
+      transform: translateY(1px);
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 16px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 600;
+      transition: background var(--transition);
+    }
+    .btn-secondary:hover {
+      background: var(--bg-hover);
+    }
+
+    .btn-danger {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 16px;
+      border-radius: var(--radius-sm);
+      background: var(--danger);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      transition: background var(--transition);
+    }
+    .btn-danger:hover {
+      background: #b91c1c;
+    }
+
+    /* モバイル用検索バー行 */
+    .mobile-search-bar {
+      display: none;
+      padding: 12px 16px 0;
+    }
+    .mobile-search-bar .search-box {
+      width: 100%;
+    }
+
+    /* コンテンツ領域 */
+    .content-container {
+      padding: 24px;
+      flex: 1;
+      max-width: 1440px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* 動画グリッド */
+    .video-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 20px;
+    }
+
+    .video-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-sm);
+      transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition);
+      cursor: pointer;
+    }
+    .video-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+      border-color: var(--border-strong);
+    }
+
+    .thumb-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #1e2430;
+      overflow: hidden;
+    }
+
+    .thumb-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.3s ease;
+    }
+    .video-card:hover .thumb-img {
+      transform: scale(1.03);
+    }
+
+    .thumb-fallback {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: linear-gradient(135deg, #2d3748 0%, #1a202c 100%);
+      color: rgba(255, 255, 255, 0.75);
+      font-size: 12px;
+    }
+
+    .play-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity var(--transition);
+    }
+    .video-card:hover .play-overlay {
+      opacity: 1;
+    }
+
+    .play-circle {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: rgba(224, 49, 49, 0.92);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      transform: scale(0.92);
+      transition: transform var(--transition);
+    }
+    .video-card:hover .play-circle {
+      transform: scale(1);
+    }
+
+    .card-body {
+      padding: 13px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 14.5px;
+      font-weight: 600;
+      line-height: 1.45;
+      color: var(--text-primary);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      min-height: 2.9em;
+    }
+
+    .card-meta {
+      margin-top: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-folder-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      background: var(--bg-app);
+      border: 1px solid var(--border-color);
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      max-width: 150px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    /* 空状態（Empty State） */
+    .empty-state {
+      background: var(--bg-surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 64px 24px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .empty-icon {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: var(--bg-app);
+      color: var(--text-muted);
+      display: grid;
+      place-items: center;
+      margin-bottom: 4px;
+    }
+
+    .empty-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .empty-desc {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      max-width: 380px;
+      line-height: 1.6;
+    }
+
+    /* =====================================================================
+       モーダル共通
+       ===================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+      animation: fadeIn 0.16s ease;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .modal-dialog {
+      background: var(--bg-surface);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      width: 100%;
+      max-width: 460px;
+      overflow: hidden;
+      animation: popIn 0.18s ease;
+      display: flex;
+      flex-direction: column;
+      max-height: 92vh;
+    }
+
+    .modal-dialog.player-dialog {
+      max-width: 920px;
+      background: #11151d;
+      color: #f8fafc;
+    }
+
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .player-dialog .modal-header {
+      border-bottom-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.4;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .modal-close-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+      transition: background var(--transition), color var(--transition);
+    }
+    .modal-close-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+    .player-dialog .modal-close-btn {
+      color: rgba(255, 255, 255, 0.7);
+    }
+    .player-dialog .modal-close-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
       color: #fff;
     }
 
-    #bg-stage {
-      position: fixed; inset: 0;
-      background: linear-gradient(180deg, #071936 0%, #103c75 60%, #1d6ca8 100%);
-      z-index: 0; overflow: hidden;
+    .modal-body {
+      padding: 20px;
+      overflow-y: auto;
     }
-    #yt-bg-wrap, #local-video {
-      position: absolute; inset: 0;
-      width: 100%; height: 100%;
-      object-fit: cover; pointer-events: none;
-    }
-    #yt-bg-player {
-      position: absolute; top: 50%; left: 50%;
-      width: 100vw; height: 56.25vw;
-      min-height: 100vh; min-width: 177.78vh;
-      transform: translate(-50%, -50%); border: 0;
-    }
-    #yt-vocal-wrap {
-      position: fixed; right: 14px; bottom: 84px;
-      width: 180px; height: 102px;
-      border-radius: 8px; overflow: hidden;
-      border: 2px solid rgba(255,255,255,0.4);
-      box-shadow: 0 4px 16px rgba(0,0,0,0.6);
-      z-index: 15; display: none; background: #000;
-    }
-    #yt-vocal-player { width: 100%; height: 100%; border: 0; }
-
-    #empty-hint {
-      position: fixed; top: 52%; left: 50%;
-      transform: translate(-50%, -50%);
-      text-align: center; color: rgba(255,255,255,0.8);
-      font-size: 15px; line-height: 1.6;
-      z-index: 5; pointer-events: none;
-      text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+    .player-dialog .modal-body {
+      padding: 0;
     }
 
-    #top-bar {
-      position: fixed; top: 0; left: 0; right: 0; height: 54px;
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 0 14px; z-index: 30; pointer-events: none;
-    }
-    #top-bar > * { pointer-events: auto; }
-
-    #menu-btn {
-      width: 48px; height: 38px; border-radius: 8px;
-      border: 2px solid rgba(255,255,255,0.65);
-      background: linear-gradient(180deg, rgba(60,65,75,0.9), rgba(25,28,34,0.92));
-      box-shadow: 0 3px 10px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.4);
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 5px; cursor: pointer;
-    }
-    #menu-btn span {
-      display: block; width: 24px; height: 3px;
-      background: #fff; border-radius: 2px;
+    .modal-footer {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      background: #fafbfc;
     }
 
-    .status-badges { display: flex; align-items: center; gap: 10px; }
-    .badge-scoring {
-      background: linear-gradient(180deg, #ff6b57 0%, #d9231a 55%, #a1120c 100%);
-      border: 1.5px solid #ffd5ce; border-radius: 6px;
-      padding: 5px 14px; font-size: 15px; font-weight: 800;
-      box-shadow: 0 3px 8px rgba(0,0,0,0.55);
+    /* フォーム要素 */
+    .form-group {
+      margin-bottom: 16px;
     }
-    .badge-pitch {
-      background: linear-gradient(180deg, rgba(45,48,56,0.9), rgba(20,22,26,0.92));
-      border: 1.5px solid rgba(255,255,255,0.45); border-radius: 6px;
-      padding: 5px 12px; font-size: 15px; font-weight: 800;
-      min-width: 92px; text-align: center;
+    .form-group:last-child {
+      margin-bottom: 0;
     }
 
-    #pitch-container {
-      position: fixed; top: 52px; left: 0; right: 0; height: 150px;
-      background: rgba(6, 22, 58, 0.62);
-      border-top: 1px solid rgba(120, 180, 255, 0.45);
-      border-bottom: 1px solid rgba(120, 180, 255, 0.45);
-      backdrop-filter: blur(2px);
-      z-index: 20; pointer-events: none;
-    }
-    #pitch-canvas { width: 100%; height: 100%; display: block; }
-
-    #pitch-note {
-      position: fixed; top: 58px; left: 12px;
-      font-size: 12px; font-weight: 700; color: #93c5fd;
-      z-index: 25; pointer-events: none;
-      text-shadow: 0 1px 3px #000;
+    .form-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 6px;
     }
 
-    #tech-pop {
-      position: fixed; top: 208px; right: 18px;
-      font-size: 22px; font-weight: 900; color: #ffe600;
-      text-shadow: 0 0 8px #ff6600, 0 2px 4px #000;
-      z-index: 25; opacity: 0; transition: opacity 0.2s;
+    .form-control {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      color: var(--text-primary);
+      background: var(--bg-surface);
+      outline: none;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+    .form-control:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+
+    .form-hint {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 5px;
+      line-height: 1.5;
+    }
+
+    .form-error {
+      display: none;
+      margin-top: 6px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+    .form-error.visible {
+      display: block;
+    }
+
+    /* プレイヤー領域 */
+    .video-embed-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+    }
+    .video-embed-wrapper iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+
+    .player-footer {
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: #171c26;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .player-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    .player-folder-badge {
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      font-size: 11.5px;
+      font-weight: 500;
+    }
+
+    .btn-youtube-ext {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 600;
+      transition: background var(--transition);
+    }
+    .btn-youtube-ext:hover {
+      background: var(--accent);
+    }
+
+    /* =====================================================================
+       トースト通知
+       ===================================================================== */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      z-index: 200;
       pointer-events: none;
     }
 
-    /* スライドメニュー */
-    #drawer-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.55);
-      z-index: 40; display: none;
+    .toast {
+      background: #1e2430;
+      color: #ffffff;
+      padding: 10px 18px;
+      border-radius: var(--radius-pill);
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      animation: toastIn 0.22s ease, toastOut 0.25s ease 2.5s forwards;
     }
-    #drawer {
-      position: fixed; top: 0; left: -340px; width: 320px; max-width: 90vw; height: 100%;
-      background: linear-gradient(180deg, #101726 0%, #0b101b 100%);
-      border-right: 1px solid rgba(255,255,255,0.2);
-      box-shadow: 4px 0 24px rgba(0,0,0,0.75);
-      z-index: 50; padding: 16px; overflow-y: auto; transition: left 0.25s ease;
-    }
-    #drawer.open { left: 0; }
-    .drawer-header {
-      display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 14px; padding-bottom: 10px;
-      border-bottom: 1px solid rgba(255,255,255,0.15);
-    }
-    .close-btn { background: none; border: none; color: #fff; font-size: 22px; cursor: pointer; }
-    .mode-tabs { display: flex; gap: 6px; margin-bottom: 14px; }
-    .mode-tab {
-      flex: 1; padding: 7px 4px; font-size: 11px; font-weight: 700;
-      border-radius: 6px; border: 1px solid rgba(255,255,255,0.25);
-      background: rgba(255,255,255,0.08); color: #cbd5e1; cursor: pointer;
-    }
-    .mode-tab.active { background: #2563eb; border-color: #60a5fa; color: #fff; }
-    .panel { display: none; }
-    .panel.active { display: block; }
-    .field { margin-bottom: 12px; }
-    .field label { display: block; font-size: 12px; color: #cbd5e1; margin-bottom: 4px; }
-    .field input[type="text"], .field input[type="file"] {
-      width: 100%; padding: 8px 10px; border-radius: 6px;
-      border: 1px solid rgba(255,255,255,0.25);
-      background: rgba(0,0,0,0.4); color: #fff; font-size: 13px;
-    }
-    .field input[type="range"] { width: 100%; }
-    .note-box {
-      font-size: 11px; color: #93c5fd; line-height: 1.5;
-      background: rgba(37, 99, 235, 0.15);
-      border: 1px solid rgba(96, 165, 250, 0.35);
-      padding: 8px; border-radius: 6px; margin-bottom: 12px;
-    }
-    .btn {
-      width: 100%; padding: 9px 12px; border-radius: 6px; border: none;
-      font-size: 13px; font-weight: 700; cursor: pointer; margin-bottom: 8px;
-    }
-    .btn-primary { background: #2563eb; color: #fff; }
-    .btn-mic { background: #059669; color: #fff; }
-    .btn-mic.on { background: #dc2626; }
-    .btn-score { background: #d97706; color: #fff; }
-
-    /* 最下部コントロールバー */
-    #bottom-bar {
-      position: fixed; left: 0; right: 0; bottom: 0; height: 70px;
-      background: linear-gradient(180deg, #4b4f56 0%, #23262b 22%, #111215 100%);
-      border-top: 2px solid #8c929c;
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 0 18px; gap: 16px; z-index: 30;
-    }
-    .time-area { flex: 1; max-width: 42%; display: flex; flex-direction: column; gap: 4px; }
-    #time-text { font-size: 14px; font-weight: 800; }
-    #seek-bar { width: 100%; height: 8px; accent-color: #cbd5e1; cursor: pointer; }
-    .center-controls { display: flex; align-items: center; gap: 14px; }
-    .metal-btn {
-      width: 48px; height: 48px; border-radius: 50%;
-      border: 2px solid #c9cdd4;
-      background: radial-gradient(circle at 35% 30%, #7d828a, #2c2f36 65%, #121417 100%);
-      color: #fff; font-size: 18px; font-weight: 900;
-      display: flex; align-items: center; justify-content: center; cursor: pointer;
-    }
-    .right-controls { display: flex; align-items: center; gap: 20px; }
-    .ctrl-group { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-    .ctrl-label { font-size: 12px; font-weight: 800; color: #e2e8f0; }
-    .ctrl-btns { display: flex; align-items: center; gap: 10px; }
-    .ctrl-btns button {
-      width: 30px; height: 26px; border-radius: 5px;
-      border: 1px solid #9ca3af;
-      background: linear-gradient(180deg, #52565e, #24272c);
-      color: #fff; font-size: 15px; font-weight: 900; cursor: pointer;
+    .toast.error {
+      background: var(--danger);
     }
 
-    /* 採点結果 */
-    #result-modal {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.82);
-      z-index: 60; display: none; align-items: center; justify-content: center;
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
     }
-    #result-modal.show { display: flex; }
-    .result-card {
-      width: 340px; max-width: 92vw;
-      background: linear-gradient(180deg, #172554, #0f172a);
-      border: 2px solid #60a5fa; border-radius: 14px;
-      padding: 20px; text-align: center;
+    @keyframes toastOut {
+      from { opacity: 1; transform: translateY(0); }
+      to { opacity: 0; transform: translateY(8px); }
     }
-    .score-num { font-size: 42px; font-weight: 900; color: #fde047; margin: 8px 0; }
-    .tech-stats {
-      display: grid; grid-template-columns: repeat(2, 1fr);
-      gap: 8px; margin: 14px 0; font-size: 13px;
+
+    /* =====================================================================
+       レスポンシブ対応
+       ===================================================================== */
+    @media (max-width: 860px) {
+      .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        transform: translateX(-100%);
+        box-shadow: var(--shadow-lg);
+      }
+      .sidebar.open {
+        transform: translateX(0);
+      }
+      .sidebar-close-btn {
+        display: flex;
+      }
+      .menu-toggle-btn {
+        display: flex;
+      }
+      .topbar {
+        padding: 0 16px;
+      }
+      .topbar .search-box {
+        display: none;
+      }
+      .mobile-search-bar {
+        display: block;
+      }
+      .content-container {
+        padding: 16px;
+      }
+      .folder-actions {
+        opacity: 1;
+      }
     }
-    .tech-stats div { background: rgba(255,255,255,0.08); padding: 6px; border-radius: 6px; }
+
+    @media (max-width: 480px) {
+      .current-title {
+        font-size: 16px;
+      }
+      .btn-primary .btn-label-text {
+        display: inline;
+      }
+      .btn-primary {
+        padding: 8px 13px;
+        font-size: 12.5px;
+      }
+      .video-grid {
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+      .player-footer {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .btn-youtube-ext {
+        justify-content: center;
+      }
+    }
   </style>
 </head>
 <body>
+  <div class="app-shell">
+    <!-- モバイル用サイドバー背景オーバーレイ -->
+    <div id="sidebarOverlay" class="sidebar-overlay"></div>
 
-  <div id="bg-stage">
-    <div id="yt-bg-wrap"><div id="yt-bg-player"></div></div>
-    <video id="local-video" playsinline></video>
-  </div>
-  <div id="yt-vocal-wrap"><div id="yt-vocal-player"></div></div>
-
-  <div id="empty-hint">
-    左上の「≡」から動画・音源を読み込んでください<br>
-    <span style="font-size:12px;color:#93c5fd;">※ローカル音源（MP3/MP4）なら曲のリアルタイム音程枠がそのまま出ます</span>
-  </div>
-
-  <div id="top-bar">
-    <button id="menu-btn" title="メニュー"><span></span><span></span><span></span></button>
-    <div class="status-badges">
-      <div class="badge-scoring">採点中</div>
-      <div class="badge-pitch" id="pitch-badge">♪ --%</div>
-    </div>
-  </div>
-
-  <div id="pitch-container">
-    <canvas id="pitch-canvas"></canvas>
-  </div>
-  <div id="pitch-note">声: -- | ガイド: --</div>
-  <div id="tech-pop"></div>
-
-  <div id="drawer-backdrop"></div>
-  <aside id="drawer">
-    <div class="drawer-header">
-      <h2>カラオケ設定</h2>
-      <button class="close-btn" id="drawer-close">&times;</button>
-    </div>
-
-    <div class="mode-tabs">
-      <button class="mode-tab active" data-tab="single">1本 / 音源</button>
-      <button class="mode-tab" data-tab="dual">歌＋音楽 2本</button>
-    </div>
-
-    <div class="panel active" id="panel-single">
-      <div class="note-box">
-        ・<b>ローカル音源/動画</b>：曲からリアルタイムに音程を抽出して<span style="color:#7dd3fc;">本物のガイド枠</span>を出します。<br>
-        ・<b>YouTube</b>：仕様上ブラウザから音を直接解析できないため、偽の枠は出さず<b>自分の声の音程・安定度・技法</b>を採点します。
+    <!-- 左サイドバー：フォルダ一覧 & バックアップ -->
+    <aside id="sidebar" class="sidebar" aria-label="フォルダ一覧">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M8 5v14l11-7z"/>
+            </svg>
+          </div>
+          <span>TubeShelf</span>
+        </div>
+        <button id="sidebarCloseBtn" class="sidebar-close-btn" type="button" aria-label="メニューを閉じる">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M18 6L6 18M6 6l12 12"/>
+          </svg>
+        </button>
       </div>
-      <div class="field">
-        <label>ローカル動画/音源（推奨・本物の音程枠あり）</label>
-        <input type="file" id="local-file" accept="audio/*,video/*" />
-      </div>
-      <div class="field">
-        <label>ボーカル音量（分離）: <span id="vocal-cut-val">100</span>%</label>
-        <input type="range" id="vocal-cut" min="0" max="100" value="100" />
-      </div>
-      <hr style="border-color:rgba(255,255,255,0.12); margin:12px 0;" />
-      <div class="field">
-        <label>YouTube URL（背景にフル再生）</label>
-        <input type="text" id="yt-single-url" placeholder="https://youtu.be/..." />
-      </div>
-      <button class="btn btn-primary" id="load-single-btn">YouTubeを読み込む</button>
-    </div>
 
-    <div class="panel" id="panel-dual">
-      <div class="field">
-        <label>音楽動画（背景メイン）YouTube URL</label>
-        <input type="text" id="yt-music-url" placeholder="https://youtu.be/..." />
-      </div>
-      <div class="field">
-        <label>歌動画（ガイド用）YouTube URL</label>
-        <input type="text" id="yt-vocal-url" placeholder="https://youtu.be/..." />
-      </div>
-      <div class="field">
-        <label>歌動画の音量: <span id="dual-vocal-vol-val">35</span>%</label>
-        <input type="range" id="dual-vocal-vol" min="0" max="100" value="35" />
-      </div>
-      <div class="field">
-        <label>歌動画のズレ補正(ms): <span id="dual-offset-val">0</span></label>
-        <input type="range" id="dual-offset" min="-2000" max="2000" step="50" value="0" />
-      </div>
-      <button class="btn btn-primary" id="load-dual-btn">2本を同期して読み込む</button>
-    </div>
+      <div class="sidebar-content">
+        <!-- すべての動画 -->
+        <ul class="folder-list" id="allVideosNav"></ul>
 
-    <hr style="border-color:rgba(255,255,255,0.15); margin:14px 0;" />
-    <div class="field">
-      <label>マイク感度（ノイズ除去）: <span id="mic-gate-val">0.018</span></label>
-      <input type="range" id="mic-gate" min="0.005" max="0.08" step="0.001" value="0.018" />
-    </div>
-    <button class="btn btn-mic" id="mic-btn">マイクONにする</button>
-    <button class="btn btn-score" id="score-btn">採点して結果を見る</button>
-  </aside>
+        <!-- フォルダセクション -->
+        <div class="nav-section-header">
+          <span>フォルダ</span>
+          <button id="addFolderBtn" class="nav-add-folder-btn" type="button">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+              <path d="M12 5v14M5 12h14"/>
+            </svg>
+            <span>新規作成</span>
+          </button>
+        </div>
 
-  <div id="bottom-bar">
-    <div class="time-area">
-      <div id="time-text">TIME 00:00</div>
-      <input type="range" id="seek-bar" min="0" max="100" value="0" />
-    </div>
-    <div class="center-controls">
-      <button class="metal-btn" id="restart-btn" title="最初から">|&lt;</button>
-      <button class="metal-btn" id="play-btn" title="再生 / 停止">&#9654;</button>
-    </div>
-    <div class="right-controls">
-      <div class="ctrl-group">
-        <div class="ctrl-label" id="tempo-label">TEMPO 0%</div>
-        <div class="ctrl-btns">
-          <button id="tempo-down">－</button>
-          <button id="tempo-up">＋</button>
+        <ul class="folder-list" id="folderList"></ul>
+      </div>
+
+      <!-- データバックアップ -->
+      <div class="sidebar-footer">
+        <div class="footer-label">データのバックアップ（JSON）</div>
+        <div class="footer-actions">
+          <button id="exportBtn" class="btn-subtle" type="button" title="保存データをJSONファイルとしてダウンロード">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span>出力</span>
+          </button>
+          <button id="importBtn" class="btn-subtle" type="button" title="JSONファイルからデータを復元">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <span>読込</span>
+          </button>
+        </div>
+        <input id="importFileInput" type="file" accept="application/json,.json" hidden />
+      </div>
+    </aside>
+
+    <!-- 右メインエリア -->
+    <main class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="menuToggleBtn" class="menu-toggle-btn" type="button" aria-label="メニューを開く">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="3" y1="6" x2="21" y2="6"/>
+              <line x1="3" y1="12" x2="21" y2="12"/>
+              <line x1="3" y1="18" x2="21" y2="18"/>
+            </svg>
+          </button>
+          <h1 id="currentViewTitle" class="current-title">すべての動画</h1>
+          <span id="currentViewCount" class="current-count">0件</span>
+        </div>
+
+        <div class="topbar-right">
+          <div class="search-box">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input id="searchInputDesktop" class="search-input" type="text" placeholder="動画名で検索..." aria-label="動画名で検索" />
+            <button id="searchClearDesktop" class="search-clear-btn" type="button" aria-label="検索をクリア">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                <path d="M18 6L6 18M6 6l12 12"/>
+              </svg>
+            </button>
+          </div>
+
+          <button id="addVideoBtn" class="btn-primary" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+              <path d="M12 5v14M5 12h14"/>
+            </svg>
+            <span class="btn-label-text">動画を追加</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- モバイル用検索バー -->
+      <div class="mobile-search-bar">
+        <div class="search-box">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input id="searchInputMobile" class="search-input" type="text" placeholder="動画名で検索..." aria-label="動画名で検索" />
+          <button id="searchClearMobile" class="search-clear-btn" type="button" aria-label="検索をクリア">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+              <path d="M18 6L6 18M6 6l12 12"/>
+            </svg>
+          </button>
         </div>
       </div>
-      <div class="ctrl-group">
-        <div class="ctrl-label" id="key-label">KEY 0</div>
-        <div class="ctrl-btns">
-          <button id="key-down">♭</button>
-          <button id="key-up">♯</button>
+
+      <!-- 動画一覧エリア -->
+      <section class="content-container" aria-live="polite">
+        <div id="videoGrid" class="video-grid"></div>
+        <div id="emptyState" class="empty-state" style="display: none;"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 動画追加・編集モーダル -->
+  <div id="videoModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="videoModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="videoModalTitle" class="modal-title">動画を追加</h2>
+        <button class="modal-close-btn" type="button" data-close="videoModal" aria-label="閉じる">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M18 6L6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <form id="videoForm" novalidate>
+        <div class="modal-body">
+          <input type="hidden" id="videoIdInput" />
+
+          <div class="form-group">
+            <label for="videoTitleInput" class="form-label">動画の名前（タイトル）</label>
+            <input id="videoTitleInput" class="form-control" type="text" placeholder="例：リラックス用カフェBGM" maxlength="120" required />
+            <div id="videoTitleError" class="form-error"></div>
+          </div>
+
+          <div class="form-group">
+            <label for="videoUrlInput" class="form-label">YouTubeのURL または 動画ID</label>
+            <input id="videoUrlInput" class="form-control" type="text" placeholder="https://www.youtube.com/watch?v=..." required />
+            <div class="form-hint">watch?v=、youtu.be/、shorts/、embed/、live/、動画ID（11文字）に対応</div>
+            <div id="videoUrlError" class="form-error"></div>
+          </div>
+
+          <div class="form-group">
+            <label for="videoFolderSelect" class="form-label">保存先フォルダ</label>
+            <select id="videoFolderSelect" class="form-control"></select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close="videoModal">キャンセル</button>
+          <button type="submit" id="videoSubmitBtn" class="btn-primary">保存する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- フォルダ作成・名前変更モーダル -->
+  <div id="folderModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="folderModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="folderModalTitle" class="modal-title">新しいフォルダを作成</h2>
+        <button class="modal-close-btn" type="button" data-close="folderModal" aria-label="閉じる">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M18 6L6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <form id="folderForm" novalidate>
+        <div class="modal-body">
+          <input type="hidden" id="folderIdInput" />
+          <div class="form-group">
+            <label for="folderNameInput" class="form-label">フォルダ名</label>
+            <input id="folderNameInput" class="form-control" type="text" placeholder="例：音楽、学習、料理レシピ" maxlength="40" required />
+            <div id="folderNameError" class="form-error"></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close="folderModal">キャンセル</button>
+          <button type="submit" id="folderSubmitBtn" class="btn-primary">作成する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 削除確認モーダル（alert/confirmを使わないカスタムUI） -->
+  <div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal-dialog" style="max-width: 400px;">
+      <div class="modal-header">
+        <h2 id="confirmModalTitle" class="modal-title">削除の確認</h2>
+        <button class="modal-close-btn" type="button" data-close="confirmModal" aria-label="閉じる">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M18 6L6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmMessage" style="margin: 0; font-size: 14px; line-height: 1.65; color: var(--text-secondary);"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" data-close="confirmModal">キャンセル</button>
+        <button type="button" id="confirmOkBtn" class="btn-danger">削除する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 動画再生モーダル -->
+  <div id="playerModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="playerModalTitle">
+    <div class="modal-dialog player-dialog">
+      <div class="modal-header">
+        <h2 id="playerModalTitle" class="modal-title">動画再生</h2>
+        <button class="modal-close-btn" type="button" data-close="playerModal" aria-label="プレイヤーを閉じる">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M18 6L6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="video-embed-wrapper">
+          <iframe
+            id="playerIframe"
+            src=""
+            title="YouTube video player"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowfullscreen
+          ></iframe>
+        </div>
+        <div class="player-footer">
+          <div class="player-info">
+            <span id="playerFolderBadge" class="player-folder-badge"></span>
+            <span>再生できない場合は右のボタンからYouTubeで開いてください</span>
+          </div>
+          <a id="playerExternalLink" class="btn-youtube-ext" href="#" target="_blank" rel="noopener noreferrer">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+              <polyline points="15 3 21 3 21 9"/>
+              <line x1="10" y1="14" x2="21" y2="3"/>
+            </svg>
+            <span>YouTubeで開く</span>
+          </a>
         </div>
       </div>
     </div>
   </div>
 
-  <div id="result-modal">
-    <div class="result-card">
-      <div style="font-size:14px;color:#93c5fd;">精密採点リザルト</div>
-      <div class="score-num" id="res-score">0.000</div>
-      <div style="font-size:15px;font-weight:700;" id="res-rank">RANK -</div>
-      <div class="tech-stats">
-        <div>音程/安定度: <span id="res-acc">0</span>%</div>
-        <div>しゃくり: <span id="res-shakuri">0</span>回</div>
-        <div>こぶし: <span id="res-kobushi">0</span>回</div>
-        <div>ビブラート: <span id="res-vib">0</span>回</div>
-        <div>フォール: <span id="res-fall">0</span>回</div>
-      </div>
-      <button class="btn btn-primary" id="res-close">閉じる</button>
-    </div>
-  </div>
+  <!-- トースト通知コンテナ -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <script src="https://www.youtube.com/iframe_api"></script>
   <script>
-    const NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
-    function midiToName(m) {
-      if (!m || m <= 0) return "--";
-      const r = Math.round(m);
-      return NOTE_NAMES[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1);
-    }
+    (function () {
+      'use strict';
 
-    let mode = "single";
-    let ytBg = null, ytVocal = null, ytReady = false;
-    let isPlaying = false;
-    let tempoRate = 1.0, keyShift = 0;
+      /* =====================================================================
+         定数・ストレージキー・初期データ
+         ===================================================================== */
+      const STORAGE_KEY = 'tubeshelf_data_v1';
+      const ALL_VIEW_ID = '__ALL__';
 
-    // マイク・判定
-    let audioCtx = null, analyser = null, micStream = null, micOn = false;
-    let micGate = 0.018;
-    let userTrail = [];  // { x, midi }
-    let guideTrail = []; // { x, midi }
-    let smoothUserMidi = null;
-    let recentMidis = [];
-    let tech = { shakuri: 0, kobushi: 0, vib: 0, fall: 0 };
-    let lastTechTime = 0;
-    let totalSamples = 0, hitSamples = 0;
-
-    // ローカル音源解析
-    let localAudioCtx = null, localGainVocal = null, guideAnalyser = null;
-    const localVideo = document.getElementById("local-video");
-
-    function onYouTubeIframeAPIReady() { ytReady = true; }
-    function extractYouTubeId(url) {
-      const m = (url || "").match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{11})/);
-      return m ? m[1] : "";
-    }
-    function destroyYT() {
-      if (ytBg) { try { ytBg.destroy(); } catch {} ytBg = null; }
-      if (ytVocal) { try { ytVocal.destroy(); } catch {} ytVocal = null; }
-      document.getElementById("yt-bg-wrap").innerHTML = '<div id="yt-bg-player"></div>';
-      document.getElementById("yt-vocal-wrap").innerHTML = '<div id="yt-vocal-player"></div>';
-      document.getElementById("yt-vocal-wrap").style.display = "none";
-    }
-    function createYTPlayer(elId, videoId, opts = {}) {
-      return new YT.Player(elId, {
-        videoId,
-        playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1, ...opts },
-        events: {
-          onReady: (e) => {
-            if (opts.volume !== undefined) e.target.setVolume(opts.volume);
-            e.target.setPlaybackRate(tempoRate);
-            e.target.playVideo();
-            isPlaying = true;
-            updatePlayBtn();
+      const DEFAULT_DATA = {
+        folders: [
+          { id: 'folder_favorites', name: 'お気に入り', createdAt: Date.now() },
+          { id: 'folder_watch_later', name: 'あとで見る', createdAt: Date.now() + 1 }
+        ],
+        videos: [
+          {
+            id: 'video_sample_1',
+            title: '【サンプル】lofi hip hop radio（右上の編集・削除から自由に整理できます）',
+            youtubeId: 'jfKfPfyJRdk',
+            url: 'https://www.youtube.com/watch?v=jfKfPfyJRdk',
+            folderId: 'folder_favorites',
+            createdAt: Date.now()
           }
-        }
-      });
-    }
-
-    // メニュー
-    const drawer = document.getElementById("drawer");
-    const backdrop = document.getElementById("drawer-backdrop");
-    const openDrawer = () => { drawer.classList.add("open"); backdrop.style.display = "block"; };
-    const closeDrawer = () => { drawer.classList.remove("open"); backdrop.style.display = "none"; };
-    document.getElementById("menu-btn").onclick = openDrawer;
-    document.getElementById("drawer-close").onclick = closeDrawer;
-    backdrop.onclick = closeDrawer;
-
-    document.querySelectorAll(".mode-tab").forEach(btn => {
-      btn.onclick = () => {
-        document.querySelectorAll(".mode-tab").forEach(b => b.classList.remove("active"));
-        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
-        btn.classList.add("active");
-        document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+        ]
       };
-    });
 
-    document.getElementById("mic-gate").oninput = (e) => {
-      micGate = parseFloat(e.target.value);
-      document.getElementById("mic-gate-val").textContent = micGate.toFixed(3);
-    };
+      /* アプリ状態 */
+      let state = {
+        folders: [],
+        videos: [],
+        selectedFolderId: ALL_VIEW_ID,
+        searchQuery: ''
+      };
 
-    // YouTube読込
-    document.getElementById("load-single-btn").onclick = () => {
-      const id = extractYouTubeId(document.getElementById("yt-single-url").value.trim());
-      if (!id) return alert("有効なYouTube URLを入力してください");
-      if (!ytReady) return alert("YouTube API読込中です。少し待ってください。");
-      localVideo.pause(); localVideo.removeAttribute("src");
-      destroyYT();
-      guideTrail = []; userTrail = [];
-      mode = "single";
-      document.getElementById("empty-hint").style.display = "none";
-      ytBg = createYTPlayer("yt-bg-player", id, { volume: 100 });
-      closeDrawer();
-    };
+      let pendingConfirmAction = null;
 
-    document.getElementById("load-dual-btn").onclick = () => {
-      const musicId = extractYouTubeId(document.getElementById("yt-music-url").value.trim());
-      const vocalId = extractYouTubeId(document.getElementById("yt-vocal-url").value.trim());
-      if (!musicId || !vocalId) return alert("音楽動画と歌動画の両方のURLを入力してください");
-      if (!ytReady) return alert("YouTube API読込中です。");
-      localVideo.pause(); localVideo.removeAttribute("src");
-      destroyYT();
-      guideTrail = []; userTrail = [];
-      mode = "dual";
-      document.getElementById("empty-hint").style.display = "none";
-      const vVol = parseInt(document.getElementById("dual-vocal-vol").value, 10);
-      document.getElementById("yt-vocal-wrap").style.display = "block";
-      ytBg = createYTPlayer("yt-bg-player", musicId, { volume: 100 });
-      ytVocal = createYTPlayer("yt-vocal-player", vocalId, { volume: vVol });
-      closeDrawer();
-    };
+      /* DOM参照 */
+      const els = {
+        sidebar: document.getElementById('sidebar'),
+        sidebarOverlay: document.getElementById('sidebarOverlay'),
+        menuToggleBtn: document.getElementById('menuToggleBtn'),
+        sidebarCloseBtn: document.getElementById('sidebarCloseBtn'),
+        allVideosNav: document.getElementById('allVideosNav'),
+        folderList: document.getElementById('folderList'),
+        addFolderBtn: document.getElementById('addFolderBtn'),
+        addVideoBtn: document.getElementById('addVideoBtn'),
+        currentViewTitle: document.getElementById('currentViewTitle'),
+        currentViewCount: document.getElementById('currentViewCount'),
+        searchInputDesktop: document.getElementById('searchInputDesktop'),
+        searchClearDesktop: document.getElementById('searchClearDesktop'),
+        searchInputMobile: document.getElementById('searchInputMobile'),
+        searchClearMobile: document.getElementById('searchClearMobile'),
+        videoGrid: document.getElementById('videoGrid'),
+        emptyState: document.getElementById('emptyState'),
+        exportBtn: document.getElementById('exportBtn'),
+        importBtn: document.getElementById('importBtn'),
+        importFileInput: document.getElementById('importFileInput'),
 
-    document.getElementById("dual-vocal-vol").oninput = (e) => {
-      document.getElementById("dual-vocal-vol-val").textContent = e.target.value;
-      if (ytVocal && ytVocal.setVolume) ytVocal.setVolume(parseInt(e.target.value, 10));
-    };
-    document.getElementById("dual-offset").oninput = (e) => {
-      document.getElementById("dual-offset-val").textContent = e.target.value;
-    };
+        // Video Modal
+        videoModal: document.getElementById('videoModal'),
+        videoModalTitle: document.getElementById('videoModalTitle'),
+        videoForm: document.getElementById('videoForm'),
+        videoIdInput: document.getElementById('videoIdInput'),
+        videoTitleInput: document.getElementById('videoTitleInput'),
+        videoTitleError: document.getElementById('videoTitleError'),
+        videoUrlInput: document.getElementById('videoUrlInput'),
+        videoUrlError: document.getElementById('videoUrlError'),
+        videoFolderSelect: document.getElementById('videoFolderSelect'),
+        videoSubmitBtn: document.getElementById('videoSubmitBtn'),
 
-    // ローカル動画/音源（リアルタイム音程解析＋ボーカル分離）
-    document.getElementById("local-file").onchange = (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      destroyYT();
-      guideTrail = []; userTrail = [];
-      totalSamples = 0; hitSamples = 0;
-      mode = "local";
-      document.getElementById("empty-hint").style.display = "none";
-      localVideo.src = URL.createObjectURL(file);
-      localVideo.load();
+        // Folder Modal
+        folderModal: document.getElementById('folderModal'),
+        folderModalTitle: document.getElementById('folderModalTitle'),
+        folderForm: document.getElementById('folderForm'),
+        folderIdInput: document.getElementById('folderIdInput'),
+        folderNameInput: document.getElementById('folderNameInput'),
+        folderNameError: document.getElementById('folderNameError'),
+        folderSubmitBtn: document.getElementById('folderSubmitBtn'),
 
-      if (!localAudioCtx) {
-        localAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        const src = localAudioCtx.createMediaElementSource(localVideo);
+        // Confirm Modal
+        confirmModal: document.getElementById('confirmModal'),
+        confirmModalTitle: document.getElementById('confirmModalTitle'),
+        confirmMessage: document.getElementById('confirmMessage'),
+        confirmOkBtn: document.getElementById('confirmOkBtn'),
 
-        // ガイド音程解析用（原音のボーカル帯域をバンドパスで抽出）
-        const bp = localAudioCtx.createBiquadFilter();
-        bp.type = "bandpass";
-        bp.frequency.value = 500;
-        bp.Q.value = 0.7;
-        guideAnalyser = localAudioCtx.createAnalyser();
-        guideAnalyser.fftSize = 2048;
-        src.connect(bp);
-        bp.connect(guideAnalyser);
+        // Player Modal
+        playerModal: document.getElementById('playerModal'),
+        playerModalTitle: document.getElementById('playerModalTitle'),
+        playerIframe: document.getElementById('playerIframe'),
+        playerFolderBadge: document.getElementById('playerFolderBadge'),
+        playerExternalLink: document.getElementById('playerExternalLink'),
 
-        // 簡易ボーカル分離
-        const splitter = localAudioCtx.createChannelSplitter(2);
-        const merger = localAudioCtx.createChannelMerger(2);
-        const invR = localAudioCtx.createGain(); invR.gain.value = -1;
-        const karaokeBus = localAudioCtx.createGain(); karaokeBus.gain.value = 0.8;
-        const vocalBus = localAudioCtx.createGain(); vocalBus.gain.value = 1;
-        localGainVocal = vocalBus;
+        toastContainer: document.getElementById('toastContainer')
+      };
 
-        src.connect(splitter);
-        splitter.connect(karaokeBus, 0);
-        splitter.connect(invR, 1);
-        invR.connect(karaokeBus);
-        karaokeBus.connect(merger, 0, 0);
-        karaokeBus.connect(merger, 0, 1);
-        src.connect(vocalBus);
-        vocalBus.connect(localAudioCtx.destination);
-        merger.connect(localAudioCtx.destination);
+      /* =====================================================================
+         ユーティリティ関数
+         ===================================================================== */
+      function generateId(prefix) {
+        return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
       }
-      localAudioCtx.resume();
-      localVideo.play();
-      isPlaying = true;
-      updatePlayBtn();
-      closeDrawer();
-    };
 
-    document.getElementById("vocal-cut").oninput = (e) => {
-      const v = parseInt(e.target.value, 10);
-      document.getElementById("vocal-cut-val").textContent = v;
-      if (localGainVocal) localGainVocal.gain.value = v / 100;
-    };
-
-    // 再生・シーク・テンポ・キー
-    function updatePlayBtn() {
-      document.getElementById("play-btn").innerHTML = isPlaying ? "&#10074;&#10074;" : "&#9654;";
-    }
-    document.getElementById("play-btn").onclick = () => {
-      if (mode === "local") {
-        if (localVideo.paused) { localVideo.play(); isPlaying = true; }
-        else { localVideo.pause(); isPlaying = false; }
-      } else if (ytBg) {
-        if (isPlaying) { ytBg.pauseVideo(); if (ytVocal) ytVocal.pauseVideo(); isPlaying = false; }
-        else { ytBg.playVideo(); if (ytVocal) ytVocal.playVideo(); isPlaying = true; }
+      function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str == null ? '' : String(str);
+        return div.innerHTML;
       }
-      updatePlayBtn();
-    };
-    document.getElementById("restart-btn").onclick = () => {
-      if (mode === "local") localVideo.currentTime = 0;
-      else if (ytBg) { ytBg.seekTo(0, true); if (ytVocal) ytVocal.seekTo(0, true); }
-      userTrail = []; guideTrail = []; recentMidis = [];
-      tech = { shakuri: 0, kobushi: 0, vib: 0, fall: 0 };
-      totalSamples = 0; hitSamples = 0;
-    };
-    document.getElementById("seek-bar").oninput = (e) => {
-      const pct = parseFloat(e.target.value) / 100;
-      if (mode === "local" && localVideo.duration) localVideo.currentTime = localVideo.duration * pct;
-      else if (ytBg && ytBg.getDuration) {
-        const d = ytBg.getDuration();
-        if (d) {
-          ytBg.seekTo(d * pct, true);
-          if (ytVocal) {
-            const off = parseInt(document.getElementById("dual-offset").value, 10) / 1000;
-            ytVocal.seekTo(Math.max(0, d * pct + off), true);
-          }
+
+      /**
+       * 多様なYouTube URL形式または動画IDから11文字のIDを抽出
+       */
+      function extractYouTubeId(input) {
+        if (!input || typeof input !== 'string') return null;
+        const trimmed = input.trim();
+
+        // 動画IDのみ（11文字の英数字・ハイフン・アンダースコア）
+        if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) {
+          return trimmed;
         }
-      }
-    };
-    function applyTempo() {
-      const pct = Math.round((tempoRate - 1) * 100);
-      document.getElementById("tempo-label").textContent = `TEMPO ${pct > 0 ? "+" : ""}${pct}%`;
-      if (mode === "local") localVideo.playbackRate = tempoRate;
-      if (ytBg && ytBg.setPlaybackRate) ytBg.setPlaybackRate(tempoRate);
-      if (ytVocal && ytVocal.setPlaybackRate) ytVocal.setPlaybackRate(tempoRate);
-    }
-    document.getElementById("tempo-down").onclick = () => { tempoRate = Math.max(0.5, +(tempoRate - 0.05).toFixed(2)); applyTempo(); };
-    document.getElementById("tempo-up").onclick = () => { tempoRate = Math.min(1.5, +(tempoRate + 0.05).toFixed(2)); applyTempo(); };
-    document.getElementById("key-down").onclick = () => {
-      keyShift = Math.max(-6, keyShift - 1);
-      document.getElementById("key-label").textContent = `KEY ${keyShift > 0 ? "+" : ""}${keyShift}`;
-    };
-    document.getElementById("key-up").onclick = () => {
-      keyShift = Math.min(6, keyShift + 1);
-      document.getElementById("key-label").textContent = `KEY ${keyShift > 0 ? "+" : ""}${keyShift}`;
-    };
 
-    // マイク（エコーキャンセル等でスピーカーの回り込みを軽減）
-    document.getElementById("mic-btn").onclick = async () => {
-      const btn = document.getElementById("mic-btn");
-      if (!micOn) {
+        // URLとしてパース（プロトコル省略にも対応）
+        let urlStr = trimmed;
+        if (!/^https?:\/\//i.test(urlStr)) {
+          urlStr = 'https://' + urlStr;
+        }
+
         try {
-          micStream = await navigator.mediaDevices.getUserMedia({
-            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false }
-          });
-          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-          const src = audioCtx.createMediaStreamSource(micStream);
-          analyser = audioCtx.createAnalyser();
-          analyser.fftSize = 2048;
-          src.connect(analyser);
-          micOn = true;
-          btn.textContent = "マイクOFFにする";
-          btn.classList.add("on");
-        } catch {
-          alert("マイクの使用が許可されませんでした。");
-        }
-      } else {
-        if (micStream) micStream.getTracks().forEach(t => t.stop());
-        if (audioCtx) audioCtx.close();
-        micOn = false;
-        btn.textContent = "マイクONにする";
-        btn.classList.remove("on");
-      }
-    };
+          const url = new URL(urlStr);
+          const host = url.hostname.replace(/^www\.|^m\./i, '').toLowerCase();
 
-    // 高精度YIN法ピッチ検出
-    function detectPitchYIN(buf, sampleRate, gate) {
-      let rms = 0;
-      for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
-      rms = Math.sqrt(rms / buf.length);
-      if (rms < gate) return -1;
-
-      const half = Math.floor(buf.length / 2);
-      const yin = new Float32Array(half);
-      for (let tau = 1; tau < half; tau++) {
-        let sum = 0;
-        for (let i = 0; i < half; i++) {
-          const d = buf[i] - buf[i + tau];
-          sum += d * d;
-        }
-        yin[tau] = sum;
-      }
-      let runningSum = 0;
-      yin[0] = 1;
-      for (let tau = 1; tau < half; tau++) {
-        runningSum += yin[tau];
-        yin[tau] *= tau / runningSum;
-      }
-      const threshold = 0.14;
-      let tauEstimate = -1;
-      for (let tau = 2; tau < half; tau++) {
-        if (yin[tau] < threshold) {
-          while (tau + 1 < half && yin[tau + 1] < yin[tau]) tau++;
-          tauEstimate = tau;
-          break;
-        }
-      }
-      if (tauEstimate === -1) return -1;
-
-      // 放物線補間
-      let betterTau = tauEstimate;
-      if (tauEstimate > 0 && tauEstimate < half - 1) {
-        const s0 = yin[tauEstimate - 1], s1 = yin[tauEstimate], s2 = yin[tauEstimate + 1];
-        const denom = 2 * (2 * s1 - s2 - s0);
-        if (denom !== 0) betterTau = tauEstimate + (s2 - s0) / denom;
-      }
-      const freq = sampleRate / betterTau;
-      return (freq >= 85 && freq <= 1050) ? freq : -1;
-    }
-
-    function freqToMidi(f) { return 69 + 12 * Math.log2(f / 440); }
-
-    function triggerTech(name) {
-      const now = performance.now();
-      if (now - lastTechTime < 900) return;
-      lastTechTime = now;
-      if (name === "しゃくり") tech.shakuri++;
-      if (name === "こぶし") tech.kobushi++;
-      if (name === "ビブラート") tech.vib++;
-      if (name === "フォール") tech.fall++;
-      const el = document.getElementById("tech-pop");
-      el.textContent = name + "！";
-      el.style.opacity = "1";
-      setTimeout(() => { el.style.opacity = "0"; }, 700);
-    }
-
-    // 描画ループ
-    const canvas = document.getElementById("pitch-canvas");
-    const ctx = canvas.getContext("2d");
-    const micBuf = new Float32Array(2048);
-    const guideBuf = new Float32Array(2048);
-
-    function fmtTime(sec) {
-      sec = Math.max(0, Math.floor(sec || 0));
-      return String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0");
-    }
-
-    function midiToY(midi, h) {
-      // C3(48) 〜 C6(84) をキャンバスにマッピング（1オクターブ違いでも見やすく）
-      const clamped = Math.max(46, Math.min(86, midi));
-      return h * 0.9 - ((clamped - 46) / 40) * (h * 0.8);
-    }
-
-    function draw() {
-      canvas.width = canvas.clientWidth;
-      canvas.height = canvas.clientHeight;
-      const w = canvas.width, h = canvas.height;
-      const centerX = w * 0.55;
-
-      ctx.clearRect(0, 0, w, h);
-      ctx.strokeStyle = "rgba(180, 215, 255, 0.22)";
-      ctx.lineWidth = 1;
-      for (let i = 1; i <= 10; i++) {
-        const y = (h / 11) * i;
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
-      }
-
-      // 時間更新
-      let curTime = 0, dur = 0;
-      if (mode === "local") { curTime = localVideo.currentTime || 0; dur = localVideo.duration || 0; }
-      else if (ytBg && ytBg.getCurrentTime) { curTime = ytBg.getCurrentTime() || 0; dur = ytBg.getDuration() || 0; }
-      document.getElementById("time-text").textContent = `TIME ${fmtTime(curTime)}`;
-      if (dur > 0) document.getElementById("seek-bar").value = (curTime / dur) * 100;
-
-      // ローカル音源からリアルタイムのガイド音程を抽出
-      let currentGuideMidi = null;
-      if (mode === "local" && guideAnalyser && isPlaying) {
-        guideAnalyser.getFloatTimeDomainData(guideBuf);
-        const gf = detectPitchYIN(guideBuf, localAudioCtx.sampleRate, 0.015);
-        if (gf > 0) {
-          currentGuideMidi = freqToMidi(gf) + keyShift;
-          guideTrail.push({ xOff: 0, midi: currentGuideMidi });
-        } else {
-          guideTrail.push({ xOff: 0, midi: null });
-        }
-      }
-
-      // マイクから自分の声の音程を検出
-      let currentUserMidi = null;
-      if (micOn && analyser) {
-        analyser.getFloatTimeDomainData(micBuf);
-        const uf = detectPitchYIN(micBuf, audioCtx.sampleRate, micGate);
-        if (uf > 0) {
-          const rawMidi = freqToMidi(uf);
-          smoothUserMidi = smoothUserMidi === null ? rawMidi : smoothUserMidi * 0.65 + rawMidi * 0.35;
-          currentUserMidi = smoothUserMidi;
-          userTrail.push({ xOff: 0, midi: currentUserMidi });
-          recentMidis.push(currentUserMidi);
-          if (recentMidis.length > 26) recentMidis.shift();
-
-          // 採点（ローカルはオクターブ違い許容のガイド一致、YouTubeは半音付近の安定度）
-          totalSamples++;
-          if (currentGuideMidi !== null) {
-            const diff = Math.abs(((currentUserMidi - currentGuideMidi) % 12 + 18) % 12 - 6);
-            if (diff <= 1.2) hitSamples++;
-          } else if (recentMidis.length >= 6) {
-            const nearest = Math.round(currentUserMidi);
-            if (Math.abs(currentUserMidi - nearest) < 0.32) hitSamples++;
-          }
-
-          // テクニック判定
-          if (recentMidis.length >= 14) {
-            const first = recentMidis[0], mid = recentMidis[7], last = recentMidis[recentMidis.length - 1];
-            const range = Math.max(...recentMidis) - Math.min(...recentMidis);
-            if (mid - first > 1.5 && Math.abs(last - mid) < 0.9) triggerTech("しゃくり");
-            else if (first - last > 2.0 && mid < first) triggerTech("フォール");
-            else if (range > 1.4 && Math.abs(last - first) < 0.6) triggerTech("こぶし");
-            else if (range > 0.5 && range <= 1.3) {
-              let turns = 0;
-              for (let k = 2; k < recentMidis.length; k++) {
-                if ((recentMidis[k] - recentMidis[k-1]) * (recentMidis[k-1] - recentMidis[k-2]) < 0) turns++;
-              }
-              if (turns >= 4) triggerTech("ビブラート");
+          if (host === 'youtu.be') {
+            const candidate = url.pathname.split('/').filter(Boolean)[0];
+            if (candidate && /^[a-zA-Z0-9_-]{11}$/.test(candidate)) {
+              return candidate;
             }
           }
-        } else {
-          smoothUserMidi = null;
-          userTrail.push({ xOff: 0, midi: null });
+
+          if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+            // watch?v=...
+            const vParam = url.searchParams.get('v');
+            if (vParam && /^[a-zA-Z0-9_-]{11}$/.test(vParam)) {
+              return vParam;
+            }
+
+            // /shorts/{id}, /embed/{id}, /live/{id}, /v/{id}
+            const parts = url.pathname.split('/').filter(Boolean);
+            if (parts.length >= 2 && ['shorts', 'embed', 'live', 'v'].includes(parts[0])) {
+              const candidate = parts[1];
+              if (/^[a-zA-Z0-9_-]{11}$/.test(candidate)) {
+                return candidate;
+              }
+            }
+          }
+        } catch (err) {
+          // URLパース失敗時は下のフォールバック正規表現へ
+        }
+
+        // 最終フォールバック正規表現
+        const regex = /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
+        const match = trimmed.match(regex);
+        return match ? match[1] : null;
+      }
+
+      function showToast(message, isError = false) {
+        const toast = document.createElement('div');
+        toast.className = 'toast' + (isError ? ' error' : '');
+        toast.textContent = message;
+        els.toastContainer.appendChild(toast);
+        setTimeout(() => {
+          toast.remove();
+        }, 2800);
+      }
+
+      /* =====================================================================
+         データ永続化（localStorage）
+         ===================================================================== */
+      function loadData() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            state.folders = JSON.parse(JSON.stringify(DEFAULT_DATA.folders));
+            state.videos = JSON.parse(JSON.stringify(DEFAULT_DATA.videos));
+            saveData();
+            return;
+          }
+          const parsed = JSON.parse(raw);
+          state.folders = Array.isArray(parsed.folders) ? parsed.folders : [];
+          state.videos = Array.isArray(parsed.videos) ? parsed.videos : [];
+        } catch (err) {
+          console.error('データの読み込みに失敗しました:', err);
+          state.folders = JSON.parse(JSON.stringify(DEFAULT_DATA.folders));
+          state.videos = JSON.parse(JSON.stringify(DEFAULT_DATA.videos));
         }
       }
 
-      document.getElementById("pitch-note").textContent =
-        `声: ${midiToName(currentUserMidi)} | ガイド: ${midiToName(currentGuideMidi)}`;
-
-      // スクロール＆描画（本物のガイド枠）
-      for (let i = guideTrail.length - 1; i >= 0; i--) {
-        guideTrail[i].xOff += 2.6;
-        if (centerX - guideTrail[i].xOff < 0) guideTrail.splice(i, 1);
+      function saveData() {
+        try {
+          localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({
+              folders: state.folders,
+              videos: state.videos
+            })
+          );
+        } catch (err) {
+          console.error('データの保存に失敗しました:', err);
+          showToast('データの保存に失敗しました（ストレージ容量を確認してください）', true);
+        }
       }
-      guideTrail.forEach(pt => {
-        if (pt.midi === null) return;
-        const px = centerX - pt.xOff;
-        const py = midiToY(pt.midi, h);
-        ctx.fillStyle = "rgba(125, 211, 252, 0.72)";
-        ctx.fillRect(px - 2, py - 4, 4, 8);
+
+      /* =====================================================================
+         レンダリング
+         ===================================================================== */
+      function getFolderName(folderId) {
+        const f = state.folders.find((item) => item.id === folderId);
+        return f ? f.name : '未分類';
+      }
+
+      function renderSidebar() {
+        // 「すべての動画」
+        const isAllActive = state.selectedFolderId === ALL_VIEW_ID;
+        els.allVideosNav.innerHTML = `
+          <li class="folder-item ${isAllActive ? 'active' : ''}" data-folder-id="${ALL_VIEW_ID}">
+            <span class="folder-icon" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7" rx="1"/>
+                <rect x="14" y="3" width="7" height="7" rx="1"/>
+                <rect x="14" y="14" width="7" height="7" rx="1"/>
+                <rect x="3" y="14" width="7" height="7" rx="1"/>
+              </svg>
+            </span>
+            <span class="folder-name">すべての動画</span>
+            <span class="folder-badge">${state.videos.length}</span>
+          </li>
+        `;
+
+        // フォルダごとの件数集計
+        const counts = {};
+        state.videos.forEach((v) => {
+          counts[v.folderId] = (counts[v.folderId] || 0) + 1;
+        });
+
+        if (state.folders.length === 0) {
+          els.folderList.innerHTML = `
+            <li style="padding: 10px 12px; font-size: 12px; color: var(--text-muted);">
+              フォルダがありません
+            </li>
+          `;
+          return;
+        }
+
+        els.folderList.innerHTML = state.folders
+          .map((folder) => {
+            const active = state.selectedFolderId === folder.id ? 'active' : '';
+            const count = counts[folder.id] || 0;
+            return `
+              <li class="folder-item ${active}" data-folder-id="${escapeHtml(folder.id)}">
+                <span class="folder-icon" aria-hidden="true">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                  </svg>
+                </span>
+                <span class="folder-name" title="${escapeHtml(folder.name)}">${escapeHtml(folder.name)}</span>
+                <div class="folder-actions">
+                  <button class="icon-btn-sm" type="button" data-action="rename-folder" data-id="${escapeHtml(folder.id)}" title="名前を変更" aria-label="名前を変更">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                    </svg>
+                  </button>
+                  <button class="icon-btn-sm danger" type="button" data-action="delete-folder" data-id="${escapeHtml(folder.id)}" title="フォルダを削除" aria-label="フォルダを削除">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="3 6 5 6 21 6"/>
+                      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                      <path d="M10 11v6M14 11v6"/>
+                    </svg>
+                  </button>
+                </div>
+                <span class="folder-badge">${count}</span>
+              </li>
+            `;
+          })
+          .join('');
+      }
+
+      function renderMain() {
+        // タイトル設定
+        if (state.selectedFolderId === ALL_VIEW_ID) {
+          els.currentViewTitle.textContent = 'すべての動画';
+        } else {
+          const folder = state.folders.find((f) => f.id === state.selectedFolderId);
+          if (!folder) {
+            state.selectedFolderId = ALL_VIEW_ID;
+            els.currentViewTitle.textContent = 'すべての動画';
+          } else {
+            els.currentViewTitle.textContent = folder.name;
+          }
+        }
+
+        // フィルタリング
+        const query = state.searchQuery.trim().toLowerCase();
+        const filtered = state.videos
+          .filter((video) => {
+            const matchFolder =
+              state.selectedFolderId === ALL_VIEW_ID || video.folderId === state.selectedFolderId;
+            const matchQuery = !query || video.title.toLowerCase().includes(query);
+            return matchFolder && matchQuery;
+          })
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+        els.currentViewCount.textContent = `${filtered.length}件`;
+
+        // 空状態
+        if (filtered.length === 0) {
+          els.videoGrid.innerHTML = '';
+          els.videoGrid.style.display = 'none';
+          els.emptyState.style.display = 'flex';
+
+          if (query) {
+            els.emptyState.innerHTML = `
+              <div class="empty-icon">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+              </div>
+              <p class="empty-title">「${escapeHtml(state.searchQuery)}」に一致する動画がありません</p>
+              <p class="empty-desc">別のキーワードで検索するか、検索条件をクリアしてください。</p>
+            `;
+          } else {
+            els.emptyState.innerHTML = `
+              <div class="empty-icon">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="23 7 16 12 23 17 23 7"/>
+                  <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+                </svg>
+              </div>
+              <p class="empty-title">このフォルダにはまだ動画がありません</p>
+              <p class="empty-desc">右上の「＋ 動画を追加」ボタンから、YouTubeのリンクを名前付きで保存しましょう。</p>
+              <button type="button" class="btn-primary" id="emptyAddVideoBtn" style="margin-top: 6px;">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                  <path d="M12 5v14M5 12h14"/>
+                </svg>
+                <span>動画を追加する</span>
+              </button>
+            `;
+            const btn = document.getElementById('emptyAddVideoBtn');
+            if (btn) btn.addEventListener('click', () => openVideoModal());
+          }
+          return;
+        }
+
+        els.emptyState.style.display = 'none';
+        els.videoGrid.style.display = 'grid';
+
+        els.videoGrid.innerHTML = filtered
+          .map((video) => {
+            const thumbUrl = `https://img.youtube.com/vi/${encodeURIComponent(video.youtubeId)}/mqdefault.jpg`;
+            const folderName = getFolderName(video.folderId);
+            return `
+              <article class="video-card" data-video-id="${escapeHtml(video.id)}" tabindex="0" role="button" aria-label="${escapeHtml(video.title)} を再生">
+                <div class="thumb-wrapper">
+                  <img
+                    class="thumb-img"
+                    src="${thumbUrl}"
+                    alt="${escapeHtml(video.title)}"
+                    loading="lazy"
+                    onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+                  />
+                  <div class="thumb-fallback" style="display: none;">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                      <rect x="2" y="4" width="20" height="16" rx="3"/>
+                      <polygon points="10 9 15 12 10 15 10 9" fill="currentColor"/>
+                    </svg>
+                    <span>サムネイルなし</span>
+                  </div>
+                  <div class="play-overlay">
+                    <div class="play-circle" aria-hidden="true">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" style="margin-left: 2px;">
+                        <path d="M8 5v14l11-7z"/>
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <h3 class="card-title" title="${escapeHtml(video.title)}">${escapeHtml(video.title)}</h3>
+                  <div class="card-meta">
+                    <span class="card-folder-tag" title="${escapeHtml(folderName)}">
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                      </svg>
+                      <span>${escapeHtml(folderName)}</span>
+                    </span>
+                    <div class="card-actions">
+                      <button class="icon-btn-sm" type="button" data-action="edit-video" data-id="${escapeHtml(video.id)}" title="編集" aria-label="動画を編集">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                        </svg>
+                      </button>
+                      <button class="icon-btn-sm danger" type="button" data-action="delete-video" data-id="${escapeHtml(video.id)}" title="削除" aria-label="動画を削除">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="3 6 5 6 21 6"/>
+                          <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                          <path d="M10 11v6M14 11v6"/>
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            `;
+          })
+          .join('');
+      }
+
+      function renderAll() {
+        renderSidebar();
+        renderMain();
+      }
+
+      /* =====================================================================
+         モーダル制御
+         ===================================================================== */
+      function openModal(modalEl) {
+        modalEl.classList.add('open');
+      }
+
+      function closeModal(modalEl) {
+        modalEl.classList.remove('open');
+        if (modalEl === els.playerModal) {
+          // 確実に再生を停止
+          els.playerIframe.src = '';
+        }
+      }
+
+      function closeSidebarMobile() {
+        els.sidebar.classList.remove('open');
+        els.sidebarOverlay.classList.remove('open');
+      }
+
+      /* 動画追加・編集モーダル */
+      function openVideoModal(videoToEdit = null) {
+        // エラーリセット
+        els.videoTitleError.classList.remove('visible');
+        els.videoUrlError.classList.remove('visible');
+
+        // フォルダ選択肢の生成
+        let optionsHtml = '';
+        if (state.folders.length === 0) {
+          optionsHtml = '<option value="">（フォルダなし）</option>';
+        } else {
+          optionsHtml = state.folders
+            .map((f) => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.name)}</option>`)
+            .join('');
+        }
+        els.videoFolderSelect.innerHTML = optionsHtml;
+
+        if (videoToEdit) {
+          els.videoModalTitle.textContent = '動画を編集';
+          els.videoSubmitBtn.textContent = '更新する';
+          els.videoIdInput.value = videoToEdit.id;
+          els.videoTitleInput.value = videoToEdit.title;
+          els.videoUrlInput.value = videoToEdit.url || `https://www.youtube.com/watch?v=${videoToEdit.youtubeId}`;
+          els.videoFolderSelect.value = videoToEdit.folderId || '';
+        } else {
+          els.videoModalTitle.textContent = '動画を追加';
+          els.videoSubmitBtn.textContent = '保存する';
+          els.videoIdInput.value = '';
+          els.videoTitleInput.value = '';
+          els.videoUrlInput.value = '';
+          if (state.selectedFolderId !== ALL_VIEW_ID) {
+            els.videoFolderSelect.value = state.selectedFolderId;
+          } else if (state.folders.length > 0) {
+            els.videoFolderSelect.value = state.folders[0].id;
+          }
+        }
+
+        openModal(els.videoModal);
+        setTimeout(() => els.videoTitleInput.focus(), 50);
+      }
+
+      /* フォルダ作成・編集モーダル */
+      function openFolderModal(folderToEdit = null) {
+        els.folderNameError.classList.remove('visible');
+        if (folderToEdit) {
+          els.folderModalTitle.textContent = 'フォルダ名を変更';
+          els.folderSubmitBtn.textContent = '変更する';
+          els.folderIdInput.value = folderToEdit.id;
+          els.folderNameInput.value = folderToEdit.name;
+        } else {
+          els.folderModalTitle.textContent = '新しいフォルダを作成';
+          els.folderSubmitBtn.textContent = '作成する';
+          els.folderIdInput.value = '';
+          els.folderNameInput.value = '';
+        }
+        openModal(els.folderModal);
+        setTimeout(() => els.folderNameInput.focus(), 50);
+      }
+
+      /* 削除確認モーダル */
+      function openConfirmModal(title, message, onConfirm) {
+        els.confirmModalTitle.textContent = title;
+        els.confirmMessage.textContent = message;
+        pendingConfirmAction = onConfirm;
+        openModal(els.confirmModal);
+      }
+
+      /* 動画再生モーダル */
+      function openPlayerModal(video) {
+        els.playerModalTitle.textContent = video.title;
+        els.playerFolderBadge.textContent = getFolderName(video.folderId);
+        els.playerExternalLink.href = `https://www.youtube.com/watch?v=${encodeURIComponent(video.youtubeId)}`;
+        els.playerIframe.src = `https://www.youtube.com/embed/${encodeURIComponent(video.youtubeId)}?rel=0&autoplay=1`;
+        openModal(els.playerModal);
+      }
+
+      /* =====================================================================
+         イベントハンドラ登録
+         ===================================================================== */
+      // サイドバー開閉（モバイル）
+      els.menuToggleBtn.addEventListener('click', () => {
+        els.sidebar.classList.add('open');
+        els.sidebarOverlay.classList.add('open');
+      });
+      els.sidebarCloseBtn.addEventListener('click', closeSidebarMobile);
+      els.sidebarOverlay.addEventListener('click', closeSidebarMobile);
+
+      // フォルダ選択（すべての動画）
+      els.allVideosNav.addEventListener('click', (e) => {
+        const item = e.target.closest('.folder-item');
+        if (!item) return;
+        state.selectedFolderId = ALL_VIEW_ID;
+        renderAll();
+        closeSidebarMobile();
       });
 
-      // スクロール＆描画（自分の声の軌跡）
-      for (let i = userTrail.length - 1; i >= 0; i--) {
-        userTrail[i].xOff += 2.6;
-        if (centerX - userTrail[i].xOff < 0) userTrail.splice(i, 1);
-      }
-      ctx.strokeStyle = "#00ff5e";
-      ctx.lineWidth = 3.5;
-      ctx.shadowColor = "#00ff5e";
-      ctx.shadowBlur = 5;
-      ctx.beginPath();
-      let started = false;
-      userTrail.forEach(pt => {
-        if (pt.midi === null) { started = false; return; }
-        const px = centerX - pt.xOff;
-        const py = midiToY(pt.midi, h);
-        if (!started) { ctx.moveTo(px, py); started = true; }
-        else ctx.lineTo(px, py);
+      // フォルダ選択・名前変更・削除
+      els.folderList.addEventListener('click', (e) => {
+        const actionBtn = e.target.closest('[data-action]');
+        if (actionBtn) {
+          e.stopPropagation();
+          const action = actionBtn.dataset.action;
+          const id = actionBtn.dataset.id;
+          const folder = state.folders.find((f) => f.id === id);
+          if (!folder) return;
+
+          if (action === 'rename-folder') {
+            openFolderModal(folder);
+          } else if (action === 'delete-folder') {
+            const videoCount = state.videos.filter((v) => v.folderId === id).length;
+            const msg =
+              videoCount > 0
+                ? `フォルダ「${folder.name}」と、その中の動画 ${videoCount}件 をすべて削除します。よろしいですか？`
+                : `フォルダ「${folder.name}」を削除します。よろしいですか？`;
+            openConfirmModal('フォルダの削除', msg, () => {
+              state.folders = state.folders.filter((f) => f.id !== id);
+              state.videos = state.videos.filter((v) => v.folderId !== id);
+              if (state.selectedFolderId === id) {
+                state.selectedFolderId = ALL_VIEW_ID;
+              }
+              saveData();
+              renderAll();
+              showToast(`フォルダ「${folder.name}」を削除しました`);
+            });
+          }
+          return;
+        }
+
+        const item = e.target.closest('.folder-item');
+        if (!item) return;
+        state.selectedFolderId = item.dataset.folderId;
+        renderAll();
+        closeSidebarMobile();
       });
-      ctx.stroke();
-      ctx.shadowBlur = 0;
 
-      // 一致率バッジ
-      if (totalSamples > 0) {
-        const pct = Math.min(100, Math.round((hitSamples / totalSamples) * 100));
-        document.getElementById("pitch-badge").textContent = `♪ ${pct}%`;
+      // 新規フォルダボタン / 新規動画ボタン
+      els.addFolderBtn.addEventListener('click', () => openFolderModal());
+      els.addVideoBtn.addEventListener('click', () => openVideoModal());
+
+      // 検索入力（デスクトップ・モバイル同期）
+      function handleSearch(val) {
+        state.searchQuery = val;
+        if (els.searchInputDesktop.value !== val) els.searchInputDesktop.value = val;
+        if (els.searchInputMobile.value !== val) els.searchInputMobile.value = val;
+        els.searchClearDesktop.classList.toggle('visible', val.length > 0);
+        els.searchClearMobile.classList.toggle('visible', val.length > 0);
+        renderMain();
       }
+      els.searchInputDesktop.addEventListener('input', (e) => handleSearch(e.target.value));
+      els.searchInputMobile.addEventListener('input', (e) => handleSearch(e.target.value));
+      els.searchClearDesktop.addEventListener('click', () => handleSearch(''));
+      els.searchClearMobile.addEventListener('click', () => handleSearch(''));
 
-      // 赤い再生ライン
-      ctx.strokeStyle = "#ff2a2a";
-      ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(centerX, 0); ctx.lineTo(centerX, h); ctx.stroke();
+      // 動画カードクリック・編集・削除
+      els.videoGrid.addEventListener('click', (e) => {
+        const actionBtn = e.target.closest('[data-action]');
+        if (actionBtn) {
+          e.stopPropagation();
+          const action = actionBtn.dataset.action;
+          const id = actionBtn.dataset.id;
+          const video = state.videos.find((v) => v.id === id);
+          if (!video) return;
 
-      requestAnimationFrame(draw);
-    }
-    draw();
+          if (action === 'edit-video') {
+            openVideoModal(video);
+          } else if (action === 'delete-video') {
+            openConfirmModal(
+              '動画の削除',
+              `動画「${video.title}」を削除します。よろしいですか？`,
+              () => {
+                state.videos = state.videos.filter((v) => v.id !== id);
+                saveData();
+                renderAll();
+                showToast('動画を削除しました');
+              }
+            );
+          }
+          return;
+        }
 
-    // リザルト
-    document.getElementById("score-btn").onclick = () => {
-      const acc = totalSamples > 0 ? Math.round((hitSamples / totalSamples) * 100) : 0;
-      const base = (acc / 100) * 88;
-      const bonus = Math.min(12, tech.shakuri * 1.2 + tech.kobushi * 1.5 + tech.vib * 1.8 + tech.fall * 1.0);
-      const score = Math.min(100, base + bonus).toFixed(3);
-      let rank = "C";
-      if (score >= 95) rank = "SSS";
-      else if (score >= 90) rank = "SS";
-      else if (score >= 85) rank = "S";
-      else if (score >= 78) rank = "A";
-      else if (score >= 68) rank = "B";
+        const card = e.target.closest('.video-card');
+        if (!card) return;
+        const video = state.videos.find((v) => v.id === card.dataset.videoId);
+        if (video) openPlayerModal(video);
+      });
 
-      document.getElementById("res-score").textContent = score;
-      document.getElementById("res-rank").textContent = `RANK ${rank}`;
-      document.getElementById("res-acc").textContent = acc;
-      document.getElementById("res-shakuri").textContent = tech.shakuri;
-      document.getElementById("res-kobushi").textContent = tech.kobushi;
-      document.getElementById("res-vib").textContent = tech.vib;
-      document.getElementById("res-fall").textContent = tech.fall;
-      closeDrawer();
-      document.getElementById("result-modal").classList.add("show");
-    };
-    document.getElementById("res-close").onclick = () => {
-      document.getElementById("result-modal").classList.remove("show");
-    };
+      // キーボードでカード再生
+      els.videoGrid.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const card = e.target.closest('.video-card');
+        if (!card || e.target.closest('button')) return;
+        e.preventDefault();
+        const video = state.videos.find((v) => v.id === card.dataset.videoId);
+        if (video) openPlayerModal(video);
+      });
+
+      // 動画フォーム送信
+      els.videoForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const editId = els.videoIdInput.value;
+        const title = els.videoTitleInput.value.trim();
+        const urlInput = els.videoUrlInput.value.trim();
+        let folderId = els.videoFolderSelect.value;
+
+        let hasError = false;
+        els.videoTitleError.classList.remove('visible');
+        els.videoUrlError.classList.remove('visible');
+
+        if (!title) {
+          els.videoTitleError.textContent = '動画の名前（タイトル）を入力してください。';
+          els.videoTitleError.classList.add('visible');
+          hasError = true;
+        }
+
+        const youtubeId = extractYouTubeId(urlInput);
+        if (!youtubeId) {
+          els.videoUrlError.textContent =
+            '有効なYouTubeのURLまたは動画ID（11文字）を入力してください。';
+          els.videoUrlError.classList.add('visible');
+          hasError = true;
+        }
+
+        if (hasError) return;
+
+        // フォルダが1つも無い状態で保存した場合は「未分類」フォルダを自動作成
+        if (!folderId && state.folders.length === 0) {
+          const defaultFolder = {
+            id: generateId('folder'),
+            name: '一般',
+            createdAt: Date.now()
+          };
+          state.folders.push(defaultFolder);
+          folderId = defaultFolder.id;
+        }
+
+        const normalizedUrl = `https://www.youtube.com/watch?v=${youtubeId}`;
+
+        if (editId) {
+          const idx = state.videos.findIndex((v) => v.id === editId);
+          if (idx !== -1) {
+            state.videos[idx] = {
+              ...state.videos[idx],
+              title,
+              url: normalizedUrl,
+              youtubeId,
+              folderId
+            };
+          }
+          showToast('動画を更新しました');
+        } else {
+          state.videos.push({
+            id: generateId('video'),
+            title,
+            url: normalizedUrl,
+            youtubeId,
+            folderId,
+            createdAt: Date.now()
+          });
+          showToast('動画を保存しました');
+        }
+
+        saveData();
+        renderAll();
+        closeModal(els.videoModal);
+      });
+
+      // フォルダフォーム送信
+      els.folderForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const editId = els.folderIdInput.value;
+        const name = els.folderNameInput.value.trim();
+
+        els.folderNameError.classList.remove('visible');
+
+        if (!name) {
+          els.folderNameError.textContent = 'フォルダ名を入力してください。';
+          els.folderNameError.classList.add('visible');
+          return;
+        }
+
+        if (editId) {
+          const folder = state.folders.find((f) => f.id === editId);
+          if (folder) {
+            folder.name = name;
+            showToast('フォルダ名を変更しました');
+          }
+        } else {
+          const newFolder = {
+            id: generateId('folder'),
+            name,
+            createdAt: Date.now()
+          };
+          state.folders.push(newFolder);
+          state.selectedFolderId = newFolder.id;
+          showToast(`フォルダ「${name}」を作成しました`);
+        }
+
+        saveData();
+        renderAll();
+        closeModal(els.folderModal);
+      });
+
+      // 確認モーダルOK
+      els.confirmOkBtn.addEventListener('click', () => {
+        if (typeof pendingConfirmAction === 'function') {
+          pendingConfirmAction();
+          pendingConfirmAction = null;
+        }
+        closeModal(els.confirmModal);
+      });
+
+      // モーダル閉じるボタン・背景クリック
+      document.querySelectorAll('[data-close]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = document.getElementById(btn.dataset.close);
+          if (target) closeModal(target);
+        });
+      });
+
+      document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {
+        backdrop.addEventListener('click', (e) => {
+          if (e.target === backdrop) {
+            closeModal(backdrop);
+          }
+        });
+      });
+
+      // ESCキーでモーダルを閉じる
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          document.querySelectorAll('.modal-backdrop.open').forEach((modal) => {
+            closeModal(modal);
+          });
+          closeSidebarMobile();
+        }
+      });
+
+      /* =====================================================================
+         JSON エクスポート / インポート
+         ===================================================================== */
+      els.exportBtn.addEventListener('click', () => {
+        try {
+          const payload = {
+            app: 'TubeShelf',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            folders: state.folders,
+            videos: state.videos
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], {
+            type: 'application/json'
+          });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          const dateStr = new Date().toISOString().slice(0, 10);
+          a.href = url;
+          a.download = `tubeshelf-backup-${dateStr}.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          showToast('バックアップファイルを出力しました');
+        } catch (err) {
+          console.error(err);
+          showToast('エクスポートに失敗しました', true);
+        }
+      });
+
+      els.importBtn.addEventListener('click', () => {
+        els.importFileInput.value = '';
+        els.importFileInput.click();
+      });
+
+      els.importFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (!Array.isArray(parsed.folders) || !Array.isArray(parsed.videos)) {
+              showToast('無効なバックアップファイル形式です', true);
+              return;
+            }
+            openConfirmModal(
+              'データのインポート',
+              `バックアップを読み込みます（フォルダ ${parsed.folders.length}件 / 動画 ${parsed.videos.length}件）。現在のデータは上書きされますがよろしいですか？`,
+              () => {
+                state.folders = parsed.folders;
+                state.videos = parsed.videos;
+                state.selectedFolderId = ALL_VIEW_ID;
+                saveData();
+                renderAll();
+                showToast('データを復元しました');
+              }
+            );
+          } catch (err) {
+            console.error(err);
+            showToast('JSONファイルの読み込みに失敗しました', true);
+          }
+        };
+        reader.readAsText(file, 'utf-8');
+      });
+
+      /* =====================================================================
+         初期化
+         ===================================================================== */
+      loadData();
+      renderAll();
+    })();
   </script>
 </body>
 </html>
