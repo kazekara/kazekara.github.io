@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>シンプル精密カラオケ</title>
+  <title>シンプル精密カラオケ（高精度判定版）</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
     html, body {
@@ -14,399 +14,228 @@
       color: #fff;
     }
 
-    /* 背景エリア（未読込時は青グラデーション、動画読込時はフルスクリーン動画） */
     #bg-stage {
-      position: fixed;
-      inset: 0;
+      position: fixed; inset: 0;
       background: linear-gradient(180deg, #071936 0%, #103c75 60%, #1d6ca8 100%);
-      z-index: 0;
-      overflow: hidden;
+      z-index: 0; overflow: hidden;
     }
     #yt-bg-wrap, #local-video {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      pointer-events: none;
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover; pointer-events: none;
     }
     #yt-bg-player {
-      position: absolute;
-      top: 50%; left: 50%;
+      position: absolute; top: 50%; left: 50%;
       width: 100vw; height: 56.25vw;
       min-height: 100vh; min-width: 177.78vh;
-      transform: translate(-50%, -50%);
-      border: 0;
+      transform: translate(-50%, -50%); border: 0;
     }
-    /* 2本同期モード用の非表示／小窓用（音だけ流す） */
     #yt-vocal-wrap {
-      position: fixed;
-      right: 14px;
-      bottom: 84px;
-      width: 180px;
-      height: 102px;
-      border-radius: 8px;
-      overflow: hidden;
+      position: fixed; right: 14px; bottom: 84px;
+      width: 180px; height: 102px;
+      border-radius: 8px; overflow: hidden;
       border: 2px solid rgba(255,255,255,0.4);
       box-shadow: 0 4px 16px rgba(0,0,0,0.6);
-      z-index: 15;
-      display: none;
-      background: #000;
+      z-index: 15; display: none; background: #000;
     }
     #yt-vocal-player { width: 100%; height: 100%; border: 0; }
 
-    /* 未読込時の案内 */
     #empty-hint {
-      position: fixed;
-      top: 52%; left: 50%;
+      position: fixed; top: 52%; left: 50%;
       transform: translate(-50%, -50%);
-      text-align: center;
-      color: rgba(255,255,255,0.75);
-      font-size: 16px;
-      letter-spacing: 0.05em;
-      z-index: 5;
-      pointer-events: none;
-      text-shadow: 0 2px 8px rgba(0,0,0,0.7);
+      text-align: center; color: rgba(255,255,255,0.8);
+      font-size: 15px; line-height: 1.6;
+      z-index: 5; pointer-events: none;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.8);
     }
 
-    /* 上部オーバーレイUI */
     #top-bar {
-      position: fixed;
-      top: 0; left: 0; right: 0;
-      height: 54px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 14px;
-      z-index: 30;
-      pointer-events: none;
+      position: fixed; top: 0; left: 0; right: 0; height: 54px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 14px; z-index: 30; pointer-events: none;
     }
     #top-bar > * { pointer-events: auto; }
 
-    /* 左上 三本線ハンバーガーボタン */
     #menu-btn {
-      width: 48px; height: 38px;
-      border-radius: 8px;
+      width: 48px; height: 38px; border-radius: 8px;
       border: 2px solid rgba(255,255,255,0.65);
       background: linear-gradient(180deg, rgba(60,65,75,0.9), rgba(25,28,34,0.92));
       box-shadow: 0 3px 10px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.4);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 5px; cursor: pointer;
     }
     #menu-btn span {
-      display: block;
-      width: 24px; height: 3px;
-      background: #fff;
-      border-radius: 2px;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.6);
+      display: block; width: 24px; height: 3px;
+      background: #fff; border-radius: 2px;
     }
-    #menu-btn:active { transform: scale(0.95); }
 
-    /* 右上バッジ */
-    .status-badges {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
+    .status-badges { display: flex; align-items: center; gap: 10px; }
     .badge-scoring {
       background: linear-gradient(180deg, #ff6b57 0%, #d9231a 55%, #a1120c 100%);
-      border: 1.5px solid #ffd5ce;
-      border-radius: 6px;
-      padding: 5px 14px;
-      font-size: 16px;
-      font-weight: 800;
-      letter-spacing: 0.08em;
+      border: 1.5px solid #ffd5ce; border-radius: 6px;
+      padding: 5px 14px; font-size: 15px; font-weight: 800;
       box-shadow: 0 3px 8px rgba(0,0,0,0.55);
-      text-shadow: 0 1px 2px rgba(0,0,0,0.6);
     }
     .badge-pitch {
       background: linear-gradient(180deg, rgba(45,48,56,0.9), rgba(20,22,26,0.92));
-      border: 1.5px solid rgba(255,255,255,0.45);
-      border-radius: 6px;
-      padding: 5px 12px;
-      font-size: 16px;
-      font-weight: 800;
-      box-shadow: 0 3px 8px rgba(0,0,0,0.55);
+      border: 1.5px solid rgba(255,255,255,0.45); border-radius: 6px;
+      padding: 5px 12px; font-size: 15px; font-weight: 800;
+      min-width: 92px; text-align: center;
     }
 
-    /* 上部 音程バー（五線譜） */
     #pitch-container {
-      position: fixed;
-      top: 52px; left: 0; right: 0;
-      height: 140px;
-      background: rgba(6, 22, 58, 0.58);
+      position: fixed; top: 52px; left: 0; right: 0; height: 150px;
+      background: rgba(6, 22, 58, 0.62);
       border-top: 1px solid rgba(120, 180, 255, 0.45);
       border-bottom: 1px solid rgba(120, 180, 255, 0.45);
       backdrop-filter: blur(2px);
-      z-index: 20;
-      pointer-events: none;
+      z-index: 20; pointer-events: none;
     }
-    #pitch-canvas {
-      width: 100%; height: 100%;
-      display: block;
+    #pitch-canvas { width: 100%; height: 100%; display: block; }
+
+    #pitch-note {
+      position: fixed; top: 58px; left: 12px;
+      font-size: 12px; font-weight: 700; color: #93c5fd;
+      z-index: 25; pointer-events: none;
+      text-shadow: 0 1px 3px #000;
     }
 
-    /* テクニック表示ポップアップ */
     #tech-pop {
-      position: fixed;
-      top: 198px; right: 18px;
-      font-size: 20px;
-      font-weight: 900;
-      color: #ffe600;
+      position: fixed; top: 208px; right: 18px;
+      font-size: 22px; font-weight: 900; color: #ffe600;
       text-shadow: 0 0 8px #ff6600, 0 2px 4px #000;
-      z-index: 25;
-      opacity: 0;
-      transition: opacity 0.2s;
+      z-index: 25; opacity: 0; transition: opacity 0.2s;
       pointer-events: none;
     }
 
-    /* 左スライドメニュー（ドロワー） */
+    /* スライドメニュー */
     #drawer-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0,0,0,0.55);
-      z-index: 40;
-      display: none;
+      position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+      z-index: 40; display: none;
     }
     #drawer {
-      position: fixed;
-      top: 0; left: -340px;
-      width: 320px;
-      max-width: 90vw;
-      height: 100%;
+      position: fixed; top: 0; left: -340px; width: 320px; max-width: 90vw; height: 100%;
       background: linear-gradient(180deg, #101726 0%, #0b101b 100%);
       border-right: 1px solid rgba(255,255,255,0.2);
       box-shadow: 4px 0 24px rgba(0,0,0,0.75);
-      z-index: 50;
-      padding: 16px;
-      overflow-y: auto;
-      transition: left 0.25s ease;
+      z-index: 50; padding: 16px; overflow-y: auto; transition: left 0.25s ease;
     }
     #drawer.open { left: 0; }
     .drawer-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 14px;
-      padding-bottom: 10px;
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 14px; padding-bottom: 10px;
       border-bottom: 1px solid rgba(255,255,255,0.15);
     }
-    .drawer-header h2 { font-size: 16px; font-weight: 700; }
-    .close-btn {
-      background: none; border: none; color: #fff;
-      font-size: 22px; cursor: pointer;
-    }
-    .mode-tabs {
-      display: flex; gap: 6px; margin-bottom: 14px;
-    }
+    .close-btn { background: none; border: none; color: #fff; font-size: 22px; cursor: pointer; }
+    .mode-tabs { display: flex; gap: 6px; margin-bottom: 14px; }
     .mode-tab {
-      flex: 1; padding: 7px 4px;
-      font-size: 11px; font-weight: 700;
-      border-radius: 6px;
-      border: 1px solid rgba(255,255,255,0.25);
-      background: rgba(255,255,255,0.08);
-      color: #cbd5e1;
-      cursor: pointer;
+      flex: 1; padding: 7px 4px; font-size: 11px; font-weight: 700;
+      border-radius: 6px; border: 1px solid rgba(255,255,255,0.25);
+      background: rgba(255,255,255,0.08); color: #cbd5e1; cursor: pointer;
     }
-    .mode-tab.active {
-      background: #2563eb;
-      border-color: #60a5fa;
-      color: #fff;
-    }
+    .mode-tab.active { background: #2563eb; border-color: #60a5fa; color: #fff; }
     .panel { display: none; }
     .panel.active { display: block; }
     .field { margin-bottom: 12px; }
-    .field label {
-      display: block; font-size: 12px; color: #cbd5e1; margin-bottom: 4px;
-    }
+    .field label { display: block; font-size: 12px; color: #cbd5e1; margin-bottom: 4px; }
     .field input[type="text"], .field input[type="file"] {
-      width: 100%;
-      padding: 8px 10px;
-      border-radius: 6px;
+      width: 100%; padding: 8px 10px; border-radius: 6px;
       border: 1px solid rgba(255,255,255,0.25);
-      background: rgba(0,0,0,0.4);
-      color: #fff;
-      font-size: 13px;
+      background: rgba(0,0,0,0.4); color: #fff; font-size: 13px;
     }
     .field input[type="range"] { width: 100%; }
+    .note-box {
+      font-size: 11px; color: #93c5fd; line-height: 1.5;
+      background: rgba(37, 99, 235, 0.15);
+      border: 1px solid rgba(96, 165, 250, 0.35);
+      padding: 8px; border-radius: 6px; margin-bottom: 12px;
+    }
     .btn {
-      width: 100%;
-      padding: 9px 12px;
-      border-radius: 6px;
-      border: none;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      margin-bottom: 8px;
+      width: 100%; padding: 9px 12px; border-radius: 6px; border: none;
+      font-size: 13px; font-weight: 700; cursor: pointer; margin-bottom: 8px;
     }
     .btn-primary { background: #2563eb; color: #fff; }
     .btn-mic { background: #059669; color: #fff; }
     .btn-mic.on { background: #dc2626; }
     .btn-score { background: #d97706; color: #fff; }
 
-    /* 最下部 メタリックコントロールバー */
+    /* 最下部コントロールバー */
     #bottom-bar {
-      position: fixed;
-      left: 0; right: 0; bottom: 0;
-      height: 70px;
+      position: fixed; left: 0; right: 0; bottom: 0; height: 70px;
       background: linear-gradient(180deg, #4b4f56 0%, #23262b 22%, #111215 100%);
       border-top: 2px solid #8c929c;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 18px;
-      gap: 16px;
-      z-index: 30;
-      box-shadow: 0 -4px 16px rgba(0,0,0,0.65);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 18px; gap: 16px; z-index: 30;
     }
-    .time-area {
-      flex: 1;
-      max-width: 42%;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    #time-text {
-      font-size: 14px;
-      font-weight: 800;
-      letter-spacing: 0.05em;
-      text-shadow: 0 1px 2px #000;
-    }
-    #seek-bar {
-      width: 100%;
-      height: 8px;
-      accent-color: #cbd5e1;
-      cursor: pointer;
-    }
-    .center-controls {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
+    .time-area { flex: 1; max-width: 42%; display: flex; flex-direction: column; gap: 4px; }
+    #time-text { font-size: 14px; font-weight: 800; }
+    #seek-bar { width: 100%; height: 8px; accent-color: #cbd5e1; cursor: pointer; }
+    .center-controls { display: flex; align-items: center; gap: 14px; }
     .metal-btn {
-      width: 48px; height: 48px;
-      border-radius: 50%;
+      width: 48px; height: 48px; border-radius: 50%;
       border: 2px solid #c9cdd4;
       background: radial-gradient(circle at 35% 30%, #7d828a, #2c2f36 65%, #121417 100%);
-      color: #fff;
-      font-size: 18px;
-      font-weight: 900;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      box-shadow: 0 3px 8px rgba(0,0,0,0.7), inset 0 1px 2px rgba(255,255,255,0.4);
+      color: #fff; font-size: 18px; font-weight: 900;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
     }
-    .metal-btn:active { transform: scale(0.94); }
-    .right-controls {
-      display: flex;
-      align-items: center;
-      gap: 20px;
-    }
-    .ctrl-group {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 2px;
-    }
-    .ctrl-label {
-      font-size: 12px;
-      font-weight: 800;
-      color: #e2e8f0;
-    }
-    .ctrl-btns {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
+    .right-controls { display: flex; align-items: center; gap: 20px; }
+    .ctrl-group { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .ctrl-label { font-size: 12px; font-weight: 800; color: #e2e8f0; }
+    .ctrl-btns { display: flex; align-items: center; gap: 10px; }
     .ctrl-btns button {
-      width: 30px; height: 26px;
-      border-radius: 5px;
+      width: 30px; height: 26px; border-radius: 5px;
       border: 1px solid #9ca3af;
       background: linear-gradient(180deg, #52565e, #24272c);
-      color: #fff;
-      font-size: 15px;
-      font-weight: 900;
-      cursor: pointer;
+      color: #fff; font-size: 15px; font-weight: 900; cursor: pointer;
     }
 
-    /* 採点結果モーダル */
+    /* 採点結果 */
     #result-modal {
-      position: fixed;
-      inset: 0;
-      background: rgba(0,0,0,0.8);
-      z-index: 60;
-      display: none;
-      align-items: center;
-      justify-content: center;
+      position: fixed; inset: 0; background: rgba(0,0,0,0.82);
+      z-index: 60; display: none; align-items: center; justify-content: center;
     }
     #result-modal.show { display: flex; }
     .result-card {
-      width: 340px;
-      max-width: 92vw;
+      width: 340px; max-width: 92vw;
       background: linear-gradient(180deg, #172554, #0f172a);
-      border: 2px solid #60a5fa;
-      border-radius: 14px;
-      padding: 20px;
-      text-align: center;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+      border: 2px solid #60a5fa; border-radius: 14px;
+      padding: 20px; text-align: center;
     }
-    .score-num {
-      font-size: 42px;
-      font-weight: 900;
-      color: #fde047;
-      margin: 8px 0;
-      text-shadow: 0 0 12px rgba(253,224,71,0.5);
-    }
+    .score-num { font-size: 42px; font-weight: 900; color: #fde047; margin: 8px 0; }
     .tech-stats {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-      margin: 14px 0;
-      font-size: 13px;
+      display: grid; grid-template-columns: repeat(2, 1fr);
+      gap: 8px; margin: 14px 0; font-size: 13px;
     }
-    .tech-stats div {
-      background: rgba(255,255,255,0.08);
-      padding: 6px;
-      border-radius: 6px;
-    }
+    .tech-stats div { background: rgba(255,255,255,0.08); padding: 6px; border-radius: 6px; }
   </style>
 </head>
 <body>
 
-  <!-- 背景（未読込時は青空、動画読込時はフルスクリーン動画） -->
   <div id="bg-stage">
     <div id="yt-bg-wrap"><div id="yt-bg-player"></div></div>
     <video id="local-video" playsinline></video>
   </div>
-
-  <!-- デュアルモード用の歌動画小窓 -->
   <div id="yt-vocal-wrap"><div id="yt-vocal-player"></div></div>
 
-  <div id="empty-hint">左上の「≡」から YouTube URL または動画・音源を読み込んでください</div>
+  <div id="empty-hint">
+    左上の「≡」から動画・音源を読み込んでください<br>
+    <span style="font-size:12px;color:#93c5fd;">※ローカル音源（MP3/MP4）なら曲のリアルタイム音程枠がそのまま出ます</span>
+  </div>
 
-  <!-- 上部バー -->
   <div id="top-bar">
-    <button id="menu-btn" title="メニューを開く">
-      <span></span><span></span><span></span>
-    </button>
+    <button id="menu-btn" title="メニュー"><span></span><span></span><span></span></button>
     <div class="status-badges">
       <div class="badge-scoring">採点中</div>
       <div class="badge-pitch" id="pitch-badge">♪ --%</div>
     </div>
   </div>
 
-  <!-- 上部 音程バー -->
   <div id="pitch-container">
     <canvas id="pitch-canvas"></canvas>
   </div>
+  <div id="pitch-note">声: -- | ガイド: --</div>
   <div id="tech-pop"></div>
 
-  <!-- スライドメニュー -->
   <div id="drawer-backdrop"></div>
   <aside id="drawer">
     <div class="drawer-header">
@@ -419,25 +248,27 @@
       <button class="mode-tab" data-tab="dual">歌＋音楽 2本</button>
     </div>
 
-    <!-- 1本モード -->
     <div class="panel active" id="panel-single">
-      <div class="field">
-        <label>YouTube URL（背景にフル再生）</label>
-        <input type="text" id="yt-single-url" placeholder="https://youtu.be/..." />
+      <div class="note-box">
+        ・<b>ローカル音源/動画</b>：曲からリアルタイムに音程を抽出して<span style="color:#7dd3fc;">本物のガイド枠</span>を出します。<br>
+        ・<b>YouTube</b>：仕様上ブラウザから音を直接解析できないため、偽の枠は出さず<b>自分の声の音程・安定度・技法</b>を採点します。
       </div>
-      <button class="btn btn-primary" id="load-single-btn">YouTubeを読み込む</button>
-
-      <div class="field" style="margin-top:14px;">
-        <label>ローカル動画/音源（ボーカル分離対応）</label>
+      <div class="field">
+        <label>ローカル動画/音源（推奨・本物の音程枠あり）</label>
         <input type="file" id="local-file" accept="audio/*,video/*" />
       </div>
       <div class="field">
         <label>ボーカル音量（分離）: <span id="vocal-cut-val">100</span>%</label>
         <input type="range" id="vocal-cut" min="0" max="100" value="100" />
       </div>
+      <hr style="border-color:rgba(255,255,255,0.12); margin:12px 0;" />
+      <div class="field">
+        <label>YouTube URL（背景にフル再生）</label>
+        <input type="text" id="yt-single-url" placeholder="https://youtu.be/..." />
+      </div>
+      <button class="btn btn-primary" id="load-single-btn">YouTubeを読み込む</button>
     </div>
 
-    <!-- 2本同期モード -->
     <div class="panel" id="panel-dual">
       <div class="field">
         <label>音楽動画（背景メイン）YouTube URL</label>
@@ -458,13 +289,15 @@
       <button class="btn btn-primary" id="load-dual-btn">2本を同期して読み込む</button>
     </div>
 
-    <hr style="border-color:rgba(255,255,255,0.15); margin:16px 0;" />
-
+    <hr style="border-color:rgba(255,255,255,0.15); margin:14px 0;" />
+    <div class="field">
+      <label>マイク感度（ノイズ除去）: <span id="mic-gate-val">0.018</span></label>
+      <input type="range" id="mic-gate" min="0.005" max="0.08" step="0.001" value="0.018" />
+    </div>
     <button class="btn btn-mic" id="mic-btn">マイクONにする</button>
     <button class="btn btn-score" id="score-btn">採点して結果を見る</button>
   </aside>
 
-  <!-- 最下部 コントロールバー -->
   <div id="bottom-bar">
     <div class="time-area">
       <div id="time-text">TIME 00:00</div>
@@ -492,13 +325,13 @@
     </div>
   </div>
 
-  <!-- 採点結果モーダル -->
   <div id="result-modal">
     <div class="result-card">
       <div style="font-size:14px;color:#93c5fd;">精密採点リザルト</div>
       <div class="score-num" id="res-score">0.000</div>
       <div style="font-size:15px;font-weight:700;" id="res-rank">RANK -</div>
       <div class="tech-stats">
+        <div>音程/安定度: <span id="res-acc">0</span>%</div>
         <div>しゃくり: <span id="res-shakuri">0</span>回</div>
         <div>こぶし: <span id="res-kobushi">0</span>回</div>
         <div>ビブラート: <span id="res-vib">0</span>回</div>
@@ -510,34 +343,38 @@
 
   <script src="https://www.youtube.com/iframe_api"></script>
   <script>
-    // ---------- 状態管理 ----------
-    let mode = "single"; // single | dual | local
+    const NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+    function midiToName(m) {
+      if (!m || m <= 0) return "--";
+      const r = Math.round(m);
+      return NOTE_NAMES[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1);
+    }
+
+    let mode = "single";
     let ytBg = null, ytVocal = null, ytReady = false;
     let isPlaying = false;
-    let tempoRate = 1.0;
-    let keyShift = 0;
+    let tempoRate = 1.0, keyShift = 0;
 
-    // マイク・採点
+    // マイク・判定
     let audioCtx = null, analyser = null, micStream = null, micOn = false;
-    let pitchHistory = []; // { midi, guideMidi, t }
+    let micGate = 0.018;
+    let userTrail = [];  // { x, midi }
+    let guideTrail = []; // { x, midi }
+    let smoothUserMidi = null;
     let recentMidis = [];
     let tech = { shakuri: 0, kobushi: 0, vib: 0, fall: 0 };
     let lastTechTime = 0;
     let totalSamples = 0, hitSamples = 0;
 
-    // ローカルボーカル分離
-    let localAudioCtx = null, localGainVocal = null;
+    // ローカル音源解析
+    let localAudioCtx = null, localGainVocal = null, guideAnalyser = null;
     const localVideo = document.getElementById("local-video");
 
-    // ---------- YouTube API ----------
     function onYouTubeIframeAPIReady() { ytReady = true; }
-
     function extractYouTubeId(url) {
-      if (!url) return "";
-      const m = url.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{11})/);
+      const m = (url || "").match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{11})/);
       return m ? m[1] : "";
     }
-
     function destroyYT() {
       if (ytBg) { try { ytBg.destroy(); } catch {} ytBg = null; }
       if (ytVocal) { try { ytVocal.destroy(); } catch {} ytVocal = null; }
@@ -545,18 +382,10 @@
       document.getElementById("yt-vocal-wrap").innerHTML = '<div id="yt-vocal-player"></div>';
       document.getElementById("yt-vocal-wrap").style.display = "none";
     }
-
     function createYTPlayer(elId, videoId, opts = {}) {
       return new YT.Player(elId, {
         videoId,
-        playerVars: {
-          autoplay: 1,
-          controls: 0,
-          rel: 0,
-          modestbranding: 1,
-          playsinline: 1,
-          ...opts
-        },
+        playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1, ...opts },
         events: {
           onReady: (e) => {
             if (opts.volume !== undefined) e.target.setVolume(opts.volume);
@@ -569,7 +398,7 @@
       });
     }
 
-    // ---------- メニュー制御 ----------
+    // メニュー
     const drawer = document.getElementById("drawer");
     const backdrop = document.getElementById("drawer-backdrop");
     const openDrawer = () => { drawer.classList.add("open"); backdrop.style.display = "block"; };
@@ -587,29 +416,33 @@
       };
     });
 
-    // ---------- YouTube 1本読込 ----------
+    document.getElementById("mic-gate").oninput = (e) => {
+      micGate = parseFloat(e.target.value);
+      document.getElementById("mic-gate-val").textContent = micGate.toFixed(3);
+    };
+
+    // YouTube読込
     document.getElementById("load-single-btn").onclick = () => {
       const id = extractYouTubeId(document.getElementById("yt-single-url").value.trim());
       if (!id) return alert("有効なYouTube URLを入力してください");
-      if (!ytReady) return alert("YouTube APIの読み込み中です。少し待って再度お試しください。");
-      localVideo.pause();
-      localVideo.removeAttribute("src");
+      if (!ytReady) return alert("YouTube API読込中です。少し待ってください。");
+      localVideo.pause(); localVideo.removeAttribute("src");
       destroyYT();
+      guideTrail = []; userTrail = [];
       mode = "single";
       document.getElementById("empty-hint").style.display = "none";
       ytBg = createYTPlayer("yt-bg-player", id, { volume: 100 });
       closeDrawer();
     };
 
-    // ---------- YouTube 2本同期読込 ----------
     document.getElementById("load-dual-btn").onclick = () => {
       const musicId = extractYouTubeId(document.getElementById("yt-music-url").value.trim());
       const vocalId = extractYouTubeId(document.getElementById("yt-vocal-url").value.trim());
       if (!musicId || !vocalId) return alert("音楽動画と歌動画の両方のURLを入力してください");
-      if (!ytReady) return alert("YouTube APIの読み込み中です。");
-      localVideo.pause();
-      localVideo.removeAttribute("src");
+      if (!ytReady) return alert("YouTube API読込中です。");
+      localVideo.pause(); localVideo.removeAttribute("src");
       destroyYT();
+      guideTrail = []; userTrail = [];
       mode = "dual";
       document.getElementById("empty-hint").style.display = "none";
       const vVol = parseInt(document.getElementById("dual-vocal-vol").value, 10);
@@ -627,37 +460,46 @@
       document.getElementById("dual-offset-val").textContent = e.target.value;
     };
 
-    // ---------- ローカル動画・音源（簡易ボーカル分離） ----------
+    // ローカル動画/音源（リアルタイム音程解析＋ボーカル分離）
     document.getElementById("local-file").onchange = (e) => {
       const file = e.target.files[0];
       if (!file) return;
       destroyYT();
+      guideTrail = []; userTrail = [];
+      totalSamples = 0; hitSamples = 0;
       mode = "local";
       document.getElementById("empty-hint").style.display = "none";
-      const url = URL.createObjectURL(file);
-      localVideo.src = url;
+      localVideo.src = URL.createObjectURL(file);
       localVideo.load();
 
       if (!localAudioCtx) {
         localAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
         const src = localAudioCtx.createMediaElementSource(localVideo);
+
+        // ガイド音程解析用（原音のボーカル帯域をバンドパスで抽出）
+        const bp = localAudioCtx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.value = 500;
+        bp.Q.value = 0.7;
+        guideAnalyser = localAudioCtx.createAnalyser();
+        guideAnalyser.fftSize = 2048;
+        src.connect(bp);
+        bp.connect(guideAnalyser);
+
+        // 簡易ボーカル分離
         const splitter = localAudioCtx.createChannelSplitter(2);
         const merger = localAudioCtx.createChannelMerger(2);
-
         const invR = localAudioCtx.createGain(); invR.gain.value = -1;
         const karaokeBus = localAudioCtx.createGain(); karaokeBus.gain.value = 0.8;
         const vocalBus = localAudioCtx.createGain(); vocalBus.gain.value = 1;
         localGainVocal = vocalBus;
 
-        // サイド成分（伴奏）
         src.connect(splitter);
         splitter.connect(karaokeBus, 0);
         splitter.connect(invR, 1);
         invR.connect(karaokeBus);
         karaokeBus.connect(merger, 0, 0);
         karaokeBus.connect(merger, 0, 1);
-
-        // 原音（ボーカル含む）
         src.connect(vocalBus);
         vocalBus.connect(localAudioCtx.destination);
         merger.connect(localAudioCtx.destination);
@@ -675,57 +517,41 @@
       if (localGainVocal) localGainVocal.gain.value = v / 100;
     };
 
-    // ---------- 再生・シーク・テンポ・キー ----------
+    // 再生・シーク・テンポ・キー
     function updatePlayBtn() {
       document.getElementById("play-btn").innerHTML = isPlaying ? "&#10074;&#10074;" : "&#9654;";
     }
-
     document.getElementById("play-btn").onclick = () => {
       if (mode === "local") {
         if (localVideo.paused) { localVideo.play(); isPlaying = true; }
         else { localVideo.pause(); isPlaying = false; }
       } else if (ytBg) {
-        if (isPlaying) {
-          ytBg.pauseVideo();
-          if (ytVocal) ytVocal.pauseVideo();
-          isPlaying = false;
-        } else {
-          ytBg.playVideo();
-          if (ytVocal) ytVocal.playVideo();
-          isPlaying = true;
-        }
+        if (isPlaying) { ytBg.pauseVideo(); if (ytVocal) ytVocal.pauseVideo(); isPlaying = false; }
+        else { ytBg.playVideo(); if (ytVocal) ytVocal.playVideo(); isPlaying = true; }
       }
       updatePlayBtn();
     };
-
     document.getElementById("restart-btn").onclick = () => {
       if (mode === "local") localVideo.currentTime = 0;
-      else if (ytBg) {
-        ytBg.seekTo(0, true);
-        if (ytVocal) ytVocal.seekTo(0, true);
-      }
-      pitchHistory = [];
+      else if (ytBg) { ytBg.seekTo(0, true); if (ytVocal) ytVocal.seekTo(0, true); }
+      userTrail = []; guideTrail = []; recentMidis = [];
       tech = { shakuri: 0, kobushi: 0, vib: 0, fall: 0 };
       totalSamples = 0; hitSamples = 0;
     };
-
     document.getElementById("seek-bar").oninput = (e) => {
       const pct = parseFloat(e.target.value) / 100;
-      if (mode === "local" && localVideo.duration) {
-        localVideo.currentTime = localVideo.duration * pct;
-      } else if (ytBg && ytBg.getDuration) {
-        const dur = ytBg.getDuration();
-        if (dur) {
-          const t = dur * pct;
-          ytBg.seekTo(t, true);
+      if (mode === "local" && localVideo.duration) localVideo.currentTime = localVideo.duration * pct;
+      else if (ytBg && ytBg.getDuration) {
+        const d = ytBg.getDuration();
+        if (d) {
+          ytBg.seekTo(d * pct, true);
           if (ytVocal) {
             const off = parseInt(document.getElementById("dual-offset").value, 10) / 1000;
-            ytVocal.seekTo(Math.max(0, t + off), true);
+            ytVocal.seekTo(Math.max(0, d * pct + off), true);
           }
         }
       }
     };
-
     function applyTempo() {
       const pct = Math.round((tempoRate - 1) * 100);
       document.getElementById("tempo-label").textContent = `TEMPO ${pct > 0 ? "+" : ""}${pct}%`;
@@ -735,7 +561,6 @@
     }
     document.getElementById("tempo-down").onclick = () => { tempoRate = Math.max(0.5, +(tempoRate - 0.05).toFixed(2)); applyTempo(); };
     document.getElementById("tempo-up").onclick = () => { tempoRate = Math.min(1.5, +(tempoRate + 0.05).toFixed(2)); applyTempo(); };
-
     document.getElementById("key-down").onclick = () => {
       keyShift = Math.max(-6, keyShift - 1);
       document.getElementById("key-label").textContent = `KEY ${keyShift > 0 ? "+" : ""}${keyShift}`;
@@ -745,12 +570,14 @@
       document.getElementById("key-label").textContent = `KEY ${keyShift > 0 ? "+" : ""}${keyShift}`;
     };
 
-    // ---------- マイク & ピッチ検出 ----------
+    // マイク（エコーキャンセル等でスピーカーの回り込みを軽減）
     document.getElementById("mic-btn").onclick = async () => {
       const btn = document.getElementById("mic-btn");
       if (!micOn) {
         try {
-          micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          micStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false }
+          });
           audioCtx = new (window.AudioContext || window.webkitAudioContext)();
           const src = audioCtx.createMediaStreamSource(micStream);
           analyser = audioCtx.createAnalyser();
@@ -759,7 +586,7 @@
           micOn = true;
           btn.textContent = "マイクOFFにする";
           btn.classList.add("on");
-        } catch (err) {
+        } catch {
           alert("マイクの使用が許可されませんでした。");
         }
       } else {
@@ -771,32 +598,52 @@
       }
     };
 
-    function autoCorrelate(buf, sampleRate) {
+    // 高精度YIN法ピッチ検出
+    function detectPitchYIN(buf, sampleRate, gate) {
       let rms = 0;
       for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
       rms = Math.sqrt(rms / buf.length);
-      if (rms < 0.015) return -1;
+      if (rms < gate) return -1;
 
-      const size = buf.length;
-      const c = new Float32Array(size);
-      for (let i = 0; i < size; i++) {
-        for (let j = 0; j < size - i; j++) c[i] += buf[j] * buf[j + i];
+      const half = Math.floor(buf.length / 2);
+      const yin = new Float32Array(half);
+      for (let tau = 1; tau < half; tau++) {
+        let sum = 0;
+        for (let i = 0; i < half; i++) {
+          const d = buf[i] - buf[i + tau];
+          sum += d * d;
+        }
+        yin[tau] = sum;
       }
-      let d = 0;
-      while (d < size - 1 && c[d] > c[d + 1]) d++;
-      let maxval = -1, maxpos = -1;
-      for (let i = d; i < size; i++) {
-        if (c[i] > maxval) { maxval = c[i]; maxpos = i; }
+      let runningSum = 0;
+      yin[0] = 1;
+      for (let tau = 1; tau < half; tau++) {
+        runningSum += yin[tau];
+        yin[tau] *= tau / runningSum;
       }
-      const T0 = maxpos;
-      if (T0 <= 0) return -1;
-      const freq = sampleRate / T0;
-      return (freq >= 80 && freq <= 1100) ? freq : -1;
+      const threshold = 0.14;
+      let tauEstimate = -1;
+      for (let tau = 2; tau < half; tau++) {
+        if (yin[tau] < threshold) {
+          while (tau + 1 < half && yin[tau + 1] < yin[tau]) tau++;
+          tauEstimate = tau;
+          break;
+        }
+      }
+      if (tauEstimate === -1) return -1;
+
+      // 放物線補間
+      let betterTau = tauEstimate;
+      if (tauEstimate > 0 && tauEstimate < half - 1) {
+        const s0 = yin[tauEstimate - 1], s1 = yin[tauEstimate], s2 = yin[tauEstimate + 1];
+        const denom = 2 * (2 * s1 - s2 - s0);
+        if (denom !== 0) betterTau = tauEstimate + (s2 - s0) / denom;
+      }
+      const freq = sampleRate / betterTau;
+      return (freq >= 85 && freq <= 1050) ? freq : -1;
     }
 
-    function freqToMidi(f) {
-      return 69 + 12 * Math.log2(f / 440);
-    }
+    function freqToMidi(f) { return 69 + 12 * Math.log2(f / 440); }
 
     function triggerTech(name) {
       const now = performance.now();
@@ -806,96 +653,94 @@
       if (name === "こぶし") tech.kobushi++;
       if (name === "ビブラート") tech.vib++;
       if (name === "フォール") tech.fall++;
-
       const el = document.getElementById("tech-pop");
       el.textContent = name + "！";
       el.style.opacity = "1";
       setTimeout(() => { el.style.opacity = "0"; }, 700);
     }
 
-    // ---------- 描画ループ（音程バー & TIME更新） ----------
+    // 描画ループ
     const canvas = document.getElementById("pitch-canvas");
     const ctx = canvas.getContext("2d");
-    const buf = new Float32Array(2048);
+    const micBuf = new Float32Array(2048);
+    const guideBuf = new Float32Array(2048);
 
     function fmtTime(sec) {
       sec = Math.max(0, Math.floor(sec || 0));
-      const m = String(Math.floor(sec / 60)).padStart(2, "0");
-      const s = String(sec % 60).padStart(2, "0");
-      return `${m}:${s}`;
+      return String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0");
+    }
+
+    function midiToY(midi, h) {
+      // C3(48) 〜 C6(84) をキャンバスにマッピング（1オクターブ違いでも見やすく）
+      const clamped = Math.max(46, Math.min(86, midi));
+      return h * 0.9 - ((clamped - 46) / 40) * (h * 0.8);
     }
 
     function draw() {
       canvas.width = canvas.clientWidth;
       canvas.height = canvas.clientHeight;
       const w = canvas.width, h = canvas.height;
-      const centerX = w * 0.5;
+      const centerX = w * 0.55;
 
-      // 五線譜グリッド
       ctx.clearRect(0, 0, w, h);
-      ctx.strokeStyle = "rgba(180, 215, 255, 0.25)";
+      ctx.strokeStyle = "rgba(180, 215, 255, 0.22)";
       ctx.lineWidth = 1;
       for (let i = 1; i <= 10; i++) {
         const y = (h / 11) * i;
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
       }
 
-      // 現在の時間取得 & シークバー更新
+      // 時間更新
       let curTime = 0, dur = 0;
-      if (mode === "local") {
-        curTime = localVideo.currentTime || 0;
-        dur = localVideo.duration || 0;
-      } else if (ytBg && ytBg.getCurrentTime) {
-        curTime = ytBg.getCurrentTime() || 0;
-        dur = ytBg.getDuration() || 0;
-      }
+      if (mode === "local") { curTime = localVideo.currentTime || 0; dur = localVideo.duration || 0; }
+      else if (ytBg && ytBg.getCurrentTime) { curTime = ytBg.getCurrentTime() || 0; dur = ytBg.getDuration() || 0; }
       document.getElementById("time-text").textContent = `TIME ${fmtTime(curTime)}`;
       if (dur > 0) document.getElementById("seek-bar").value = (curTime / dur) * 100;
 
-      // ガイドバー（視覚用のメロディライン）
-      const barSpeed = 90; // px/sec
-      for (let i = -10; i <= 12; i++) {
-        const secSlot = Math.floor(curTime * 1.2) + i;
-        const x = centerX + (secSlot / 1.2 - curTime) * barSpeed;
-        const barW = barSpeed / 1.2 - 12;
-        if (x + barW < 0 || x > w) continue;
-        const pseudoMidi = 60 + ((Math.abs(secSlot * 7 + 3) % 10) - 4) + keyShift;
-        const y = h * 0.85 - (pseudoMidi - 52) * (h / 24);
-        const grad = ctx.createLinearGradient(0, y - 5, 0, y + 5);
-        if (x < centerX) {
-          grad.addColorStop(0, "rgba(140, 220, 255, 0.55)");
-          grad.addColorStop(1, "rgba(255, 255, 255, 0.35)");
+      // ローカル音源からリアルタイムのガイド音程を抽出
+      let currentGuideMidi = null;
+      if (mode === "local" && guideAnalyser && isPlaying) {
+        guideAnalyser.getFloatTimeDomainData(guideBuf);
+        const gf = detectPitchYIN(guideBuf, localAudioCtx.sampleRate, 0.015);
+        if (gf > 0) {
+          currentGuideMidi = freqToMidi(gf) + keyShift;
+          guideTrail.push({ xOff: 0, midi: currentGuideMidi });
         } else {
-          grad.addColorStop(0, "#7dd3fc");
-          grad.addColorStop(1, "#e0f2fe");
+          guideTrail.push({ xOff: 0, midi: null });
         }
-        ctx.fillStyle = grad;
-        ctx.fillRect(x, y - 4, barW, 8);
       }
 
-      // マイク音程検出
+      // マイクから自分の声の音程を検出
+      let currentUserMidi = null;
       if (micOn && analyser) {
-        analyser.getFloatTimeDomainData(buf);
-        const freq = autoCorrelate(buf, audioCtx.sampleRate);
-        if (freq > 0) {
-          const midi = freqToMidi(freq);
-          const nowSlot = Math.floor(curTime * 1.2);
-          const guideMidi = 60 + ((Math.abs(nowSlot * 7 + 3) % 10) - 4) + keyShift;
-          pitchHistory.push({ xOffset: 0, midi });
-          recentMidis.push(midi);
-          if (recentMidis.length > 24) recentMidis.shift();
+        analyser.getFloatTimeDomainData(micBuf);
+        const uf = detectPitchYIN(micBuf, audioCtx.sampleRate, micGate);
+        if (uf > 0) {
+          const rawMidi = freqToMidi(uf);
+          smoothUserMidi = smoothUserMidi === null ? rawMidi : smoothUserMidi * 0.65 + rawMidi * 0.35;
+          currentUserMidi = smoothUserMidi;
+          userTrail.push({ xOff: 0, midi: currentUserMidi });
+          recentMidis.push(currentUserMidi);
+          if (recentMidis.length > 26) recentMidis.shift();
 
+          // 採点（ローカルはオクターブ違い許容のガイド一致、YouTubeは半音付近の安定度）
           totalSamples++;
-          if (Math.abs(midi - guideMidi) < 2.2) hitSamples++;
+          if (currentGuideMidi !== null) {
+            const diff = Math.abs(((currentUserMidi - currentGuideMidi) % 12 + 18) % 12 - 6);
+            if (diff <= 1.2) hitSamples++;
+          } else if (recentMidis.length >= 6) {
+            const nearest = Math.round(currentUserMidi);
+            if (Math.abs(currentUserMidi - nearest) < 0.32) hitSamples++;
+          }
 
-          // 簡易テクニック判定
-          if (recentMidis.length >= 12) {
-            const first = recentMidis[0], mid = recentMidis[6], last = recentMidis[recentMidis.length - 1];
+          // テクニック判定
+          if (recentMidis.length >= 14) {
+            const first = recentMidis[0], mid = recentMidis[7], last = recentMidis[recentMidis.length - 1];
             const range = Math.max(...recentMidis) - Math.min(...recentMidis);
-            if (mid - first > 1.8 && Math.abs(last - mid) < 0.8) triggerTech("しゃくり");
-            else if (first - last > 2.2 && mid < first) triggerTech("フォール");
-            else if (range > 1.4 && Math.abs(last - first) < 0.5) triggerTech("こぶし");
-            else if (range > 0.6 && range <= 1.4) {
+            if (mid - first > 1.5 && Math.abs(last - mid) < 0.9) triggerTech("しゃくり");
+            else if (first - last > 2.0 && mid < first) triggerTech("フォール");
+            else if (range > 1.4 && Math.abs(last - first) < 0.6) triggerTech("こぶし");
+            else if (range > 0.5 && range <= 1.3) {
               let turns = 0;
               for (let k = 2; k < recentMidis.length; k++) {
                 if ((recentMidis[k] - recentMidis[k-1]) * (recentMidis[k-1] - recentMidis[k-2]) < 0) turns++;
@@ -903,29 +748,48 @@
               if (turns >= 4) triggerTech("ビブラート");
             }
           }
+        } else {
+          smoothUserMidi = null;
+          userTrail.push({ xOff: 0, midi: null });
         }
       }
 
-      // 自分の音程軌跡を左へ流す
-      for (let i = pitchHistory.length - 1; i >= 0; i--) {
-        pitchHistory[i].xOffset += 2.2;
-        if (centerX - pitchHistory[i].xOffset < 0) pitchHistory.splice(i, 1);
+      document.getElementById("pitch-note").textContent =
+        `声: ${midiToName(currentUserMidi)} | ガイド: ${midiToName(currentGuideMidi)}`;
+
+      // スクロール＆描画（本物のガイド枠）
+      for (let i = guideTrail.length - 1; i >= 0; i--) {
+        guideTrail[i].xOff += 2.6;
+        if (centerX - guideTrail[i].xOff < 0) guideTrail.splice(i, 1);
       }
-      if (pitchHistory.length > 1) {
-        ctx.strokeStyle = "#00ff5e";
-        ctx.lineWidth = 3.5;
-        ctx.shadowColor = "#00ff5e";
-        ctx.shadowBlur = 6;
-        ctx.beginPath();
-        pitchHistory.forEach((pt, idx) => {
-          const px = centerX - pt.xOffset;
-          const py = h * 0.85 - (pt.midi - 52) * (h / 24);
-          if (idx === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        });
-        ctx.stroke();
-        ctx.shadowBlur = 0;
+      guideTrail.forEach(pt => {
+        if (pt.midi === null) return;
+        const px = centerX - pt.xOff;
+        const py = midiToY(pt.midi, h);
+        ctx.fillStyle = "rgba(125, 211, 252, 0.72)";
+        ctx.fillRect(px - 2, py - 4, 4, 8);
+      });
+
+      // スクロール＆描画（自分の声の軌跡）
+      for (let i = userTrail.length - 1; i >= 0; i--) {
+        userTrail[i].xOff += 2.6;
+        if (centerX - userTrail[i].xOff < 0) userTrail.splice(i, 1);
       }
+      ctx.strokeStyle = "#00ff5e";
+      ctx.lineWidth = 3.5;
+      ctx.shadowColor = "#00ff5e";
+      ctx.shadowBlur = 5;
+      ctx.beginPath();
+      let started = false;
+      userTrail.forEach(pt => {
+        if (pt.midi === null) { started = false; return; }
+        const px = centerX - pt.xOff;
+        const py = midiToY(pt.midi, h);
+        if (!started) { ctx.moveTo(px, py); started = true; }
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+      ctx.shadowBlur = 0;
 
       // 一致率バッジ
       if (totalSamples > 0) {
@@ -936,18 +800,16 @@
       // 赤い再生ライン
       ctx.strokeStyle = "#ff2a2a";
       ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(centerX, 0);
-      ctx.lineTo(centerX, h);
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(centerX, 0); ctx.lineTo(centerX, h); ctx.stroke();
 
       requestAnimationFrame(draw);
     }
     draw();
 
-    // ---------- 採点リザルト ----------
+    // リザルト
     document.getElementById("score-btn").onclick = () => {
-      const base = totalSamples > 0 ? (hitSamples / totalSamples) * 88 : 0;
+      const acc = totalSamples > 0 ? Math.round((hitSamples / totalSamples) * 100) : 0;
+      const base = (acc / 100) * 88;
       const bonus = Math.min(12, tech.shakuri * 1.2 + tech.kobushi * 1.5 + tech.vib * 1.8 + tech.fall * 1.0);
       const score = Math.min(100, base + bonus).toFixed(3);
       let rank = "C";
@@ -959,6 +821,7 @@
 
       document.getElementById("res-score").textContent = score;
       document.getElementById("res-rank").textContent = `RANK ${rank}`;
+      document.getElementById("res-acc").textContent = acc;
       document.getElementById("res-shakuri").textContent = tech.shakuri;
       document.getElementById("res-kobushi").textContent = tech.kobushi;
       document.getElementById("res-vib").textContent = tech.vib;
