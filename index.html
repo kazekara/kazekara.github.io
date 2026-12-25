@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>YouTube フォルダ管理＆プレイヤー</title>
+  <title>YouTube フォルダ管理＆精密プレイヤー</title>
   <style>
     :root {
       --bg: #f5f7fa;
@@ -22,7 +22,7 @@
       --radius: 12px;
       --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
       --sidebar-w: 250px;
-      --header-h: 58px;
+      --bottom-bar-h: 66px;
     }
 
     * {
@@ -73,12 +73,24 @@
       top: 0;
       bottom: 0;
       left: 0;
-      z-index: 200;
+      z-index: 300;
       transition: transform 0.25s ease;
     }
 
+    body.sidebar-collapsed .sidebar {
+      transform: translateX(-100%);
+    }
+
+    body.sidebar-collapsed .main {
+      margin-left: 0;
+    }
+
+    body.sidebar-collapsed .bottom-nav {
+      left: 0;
+    }
+
     .sidebar-header {
-      height: var(--header-h);
+      height: 54px;
       padding: 0 16px;
       border-bottom: 1px solid var(--border);
       display: flex;
@@ -92,28 +104,30 @@
       align-items: center;
       gap: 8px;
       font-weight: 700;
-      font-size: 16px;
+      font-size: 15px;
     }
 
     .logo-icon {
-      width: 28px;
-      height: 22px;
+      width: 26px;
+      height: 20px;
       background: var(--primary);
       color: #fff;
       border-radius: 6px;
       display: grid;
       place-items: center;
-      font-size: 11px;
+      font-size: 10px;
     }
 
     .sidebar-close {
-      display: none;
-      width: 34px;
-      height: 34px;
+      width: 32px;
+      height: 32px;
       border-radius: 8px;
       font-size: 20px;
       color: var(--text-sub);
+      display: grid;
+      place-items: center;
     }
+    .sidebar-close:hover { background: var(--surface-hover); }
 
     .sidebar-content {
       flex: 1;
@@ -211,6 +225,7 @@
 
     .sidebar-footer {
       padding: 10px;
+      padding-bottom: max(10px, env(safe-area-inset-bottom));
       border-top: 1px solid var(--border);
       display: flex;
       gap: 6px;
@@ -222,23 +237,25 @@
       position: fixed;
       inset: 0;
       background: rgba(15, 23, 42, 0.45);
-      z-index: 190;
+      z-index: 290;
     }
 
-    /* メイン領域 */
+    /* メイン領域（下部バー分の余白を確保） */
     .main {
       flex: 1;
       margin-left: var(--sidebar-w);
       display: flex;
       flex-direction: column;
       min-width: 0;
+      transition: margin-left 0.25s ease;
     }
 
+    /* シンプルな上部ヘッダー（タイトル表示のみ） */
     .topbar {
       position: sticky;
       top: 0;
       z-index: 100;
-      min-height: var(--header-h);
+      min-height: 52px;
       background: rgba(255, 255, 255, 0.92);
       backdrop-filter: blur(8px);
       border-bottom: 1px solid var(--border);
@@ -247,57 +264,114 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      flex-wrap: wrap;
     }
 
-    .topbar-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-    }
-
-    .menu-btn {
-      display: none;
-      width: 38px;
-      height: 38px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-      font-size: 18px;
-      place-items: center;
-      background: var(--surface);
-      flex-shrink: 0;
-    }
-
-    .mode-tabs {
-      display: inline-flex;
-      background: var(--bg);
-      padding: 3px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-    }
-
-    .mode-tab {
-      padding: 6px 12px;
-      border-radius: 7px;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text-sub);
-      transition: all 0.15s;
-      white-space: nowrap;
-    }
-
-    .mode-tab.active {
-      background: var(--surface);
-      color: var(--text);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-    }
-
-    .topbar-right {
+    .topbar-title {
+      font-size: 17px;
+      font-weight: 700;
       display: flex;
       align-items: center;
       gap: 8px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
+
+    .topbar-badge {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sub);
+      background: var(--bg);
+      padding: 2px 9px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    /* ========== 画面下部の固定ボトムナビ ========== */
+    .bottom-nav {
+      position: fixed;
+      left: var(--sidebar-w);
+      right: 0;
+      bottom: 0;
+      z-index: 200;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+      padding: 6px 8px;
+      padding-bottom: max(6px, env(safe-area-inset-bottom));
+      transition: left 0.25s ease;
+    }
+
+    .bottom-nav-inner {
+      max-width: 680px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      align-items: center;
+      gap: 4px;
+    }
+
+    .bnav-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 6px 4px;
+      border-radius: 10px;
+      color: var(--text-sub);
+      font-size: 11px;
+      font-weight: 600;
+      transition: background 0.15s, color 0.15s, transform 0.1s;
+    }
+
+    .bnav-btn:hover {
+      background: var(--surface-hover);
+      color: var(--text);
+    }
+
+    .bnav-btn:active {
+      transform: scale(0.95);
+    }
+
+    .bnav-btn.active {
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .bnav-icon {
+      font-size: 19px;
+      line-height: 1.1;
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .bnav-btn-add {
+      background: var(--primary);
+      color: #fff !important;
+      padding: 7px 6px;
+      box-shadow: 0 4px 12px rgba(225, 29, 72, 0.3);
+    }
+
+    .bnav-btn-add:hover {
+      background: var(--primary-hover);
+    }
+
+    .api-badge-dot {
+      position: absolute;
+      top: -2px;
+      right: -6px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #cbd5e1;
+      border: 1.5px solid #fff;
+    }
+    .api-badge-dot.connected { background: var(--success); }
 
     /* ボタン共通 */
     .btn {
@@ -346,18 +420,9 @@
       border-radius: 7px;
     }
 
-    .api-badge-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #cbd5e1;
-      display: inline-block;
-    }
-    .api-badge-dot.connected { background: var(--success); }
-
     /* コンテンツ */
     .content {
-      padding: 18px 20px 40px;
+      padding: 16px 20px calc(var(--bottom-bar-h) + 32px + env(safe-area-inset-bottom));
       max-width: 1280px;
       width: 100%;
       margin: 0 auto;
@@ -366,27 +431,9 @@
     .toolbar {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+      gap: 8px;
       flex-wrap: wrap;
-      margin-bottom: 18px;
-    }
-
-    .view-heading {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 20px;
-      font-weight: 700;
-    }
-
-    .toolbar-controls {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex: 1;
-      justify-content: flex-end;
-      min-width: 220px;
+      margin-bottom: 16px;
     }
 
     .input, .select, .textarea {
@@ -404,12 +451,13 @@
       border-color: var(--primary);
     }
 
-    .toolbar-controls .input {
-      max-width: 280px;
-      font-size: 14px;
+    .toolbar .input {
+      flex: 1;
+      min-width: 180px;
+      font-size: 15px;
     }
 
-    .toolbar-controls .select {
+    .toolbar .select {
       width: auto;
       font-size: 14px;
     }
@@ -622,7 +670,7 @@
       inset: 0;
       width: 100%;
       height: 100dvh;
-      background: rgba(15, 23, 42, 0.6);
+      background: rgba(15, 23, 42, 0.65);
       display: none;
       align-items: center;
       justify-content: center;
@@ -655,7 +703,7 @@
 
     .modal-header {
       flex-shrink: 0;
-      padding: 14px 16px;
+      padding: 12px 16px;
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
@@ -664,7 +712,7 @@
     }
 
     .modal-title {
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 700;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -689,12 +737,12 @@
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
       overscroll-behavior: contain;
-      padding: 16px;
+      padding: 14px 16px;
     }
 
     .modal-footer {
       flex-shrink: 0;
-      padding: 12px 16px;
+      padding: 10px 16px;
       border-top: 1px solid var(--border);
       background: var(--surface);
       display: flex;
@@ -852,7 +900,7 @@
       transform: scale(1.15);
     }
 
-    /* ========== プレイヤー＆再生コントロール ========== */
+    /* ========== プレイヤー＆精密コマ移動コントロール ========== */
     .player-wrap {
       position: relative;
       width: 100%;
@@ -872,41 +920,120 @@
     }
 
     .player-controls {
-      margin-top: 12px;
+      margin-top: 10px;
       padding: 12px;
       background: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 12px;
       display: flex;
       flex-direction: column;
       gap: 10px;
+    }
+
+    .player-time-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .player-time-note {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .fine-options {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--text-sub);
+    }
+
+    .fine-options label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .fps-toggle {
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    /* シークバー群 */
+    .slider-block {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .slider-label-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-sub);
+      font-weight: 600;
+    }
+
+    .range-slider {
+      width: 100%;
+      height: 24px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .range-slider.fine-slider {
+      accent-color: var(--accent);
+    }
+
+    /* ボタン行 */
+    .ctrl-section-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-sub);
+      text-align: center;
+      margin-bottom: -4px;
     }
 
     .ctrl-row {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 5px;
       flex-wrap: wrap;
     }
 
     .ctrl-label {
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
       color: var(--text-sub);
-      margin-right: 4px;
+      margin-right: 2px;
     }
 
     .seek-btn {
-      padding: 7px 11px;
+      padding: 7px 10px;
       border-radius: 8px;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
       background: var(--surface);
       border: 1px solid var(--border);
       color: var(--text);
       transition: background 0.12s, transform 0.08s;
-      min-width: 64px;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
     }
 
     .seek-btn:hover:not(:disabled) {
@@ -915,14 +1042,25 @@
     }
 
     .seek-btn:active:not(:disabled) {
-      transform: scale(0.96);
+      transform: scale(0.95);
+    }
+
+    .seek-btn-fine {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+      color: #1d4ed8;
+      padding: 8px 10px;
+    }
+
+    .seek-btn-fine:hover:not(:disabled) {
+      background: #dbeafe;
     }
 
     .seek-btn-play {
       background: var(--primary);
       border-color: var(--primary);
       color: #fff;
-      min-width: 84px;
+      min-width: 82px;
     }
 
     .seek-btn-play:hover:not(:disabled) {
@@ -931,7 +1069,7 @@
     }
 
     .speed-btn {
-      padding: 5px 9px;
+      padding: 5px 8px;
       border-radius: 7px;
       font-size: 12px;
       font-weight: 700;
@@ -939,6 +1077,7 @@
       border: 1px solid var(--border);
       color: var(--text-sub);
       transition: all 0.12s;
+      touch-action: manipulation;
     }
 
     .speed-btn:hover:not(:disabled) {
@@ -952,15 +1091,8 @@
       color: #fff;
     }
 
-    .player-time-note {
-      text-align: center;
-      font-size: 12px;
-      color: var(--text-sub);
-      font-variant-numeric: tabular-nums;
-    }
-
     .player-memo {
-      margin-top: 12px;
+      margin-top: 10px;
       padding: 10px 12px;
       background: var(--bg);
       border-radius: 8px;
@@ -978,12 +1110,12 @@
       flex-wrap: wrap;
     }
 
-    /* トースト */
+    /* トースト（下部バーの上に表示） */
     .toast {
       position: fixed;
       left: 50%;
-      bottom: max(20px, env(safe-area-inset-bottom));
-      transform: translateX(-50%) translateY(20px);
+      bottom: calc(var(--bottom-bar-h) + 14px + env(safe-area-inset-bottom));
+      transform: translateX(-50%) translateY(16px);
       background: #1e293b;
       color: #fff;
       padding: 10px 16px;
@@ -1012,46 +1144,42 @@
         width: 270px;
       }
       .sidebar.open { transform: translateX(0); }
-      .sidebar-close { display: grid; place-items: center; }
       .sidebar-backdrop.open { display: block; }
       .main { margin-left: 0; }
-      .menu-btn { display: grid; }
+      .bottom-nav { left: 0; }
       .folder-actions { opacity: 1; }
 
       .topbar { padding: 8px 12px; }
-      .content { padding: 14px 12px 32px; }
+      .content { padding: 12px 12px calc(var(--bottom-bar-h) + 28px + env(safe-area-inset-bottom)); }
       .grid { grid-template-columns: 1fr; }
 
-      .toolbar-controls {
-        width: 100%;
-        justify-content: stretch;
-      }
-      .toolbar-controls .input {
-        max-width: none;
-        flex: 1;
-        font-size: 16px;
-      }
+      .toolbar .input { font-size: 16px; }
 
       .modal-overlay {
-        padding: 8px;
-        padding-top: max(8px, env(safe-area-inset-top));
-        padding-bottom: max(8px, env(safe-area-inset-bottom));
+        padding: 6px;
+        padding-top: max(6px, env(safe-area-inset-top));
+        padding-bottom: max(6px, env(safe-area-inset-bottom));
       }
       .modal {
         max-height: 100%;
         border-radius: 12px;
+      }
+      .modal-body {
+        padding: 12px;
       }
       .preview-box {
         max-height: 130px;
       }
 
       .seek-btn {
-        padding: 7px 8px;
-        font-size: 12px;
-        min-width: 54px;
+        padding: 7px 7px;
+        font-size: 11px;
+      }
+      .seek-btn-fine {
+        padding: 8px 7px;
       }
       .seek-btn-play {
-        min-width: 68px;
+        min-width: 64px;
       }
       .mini-search-thumb {
         width: 92px;
@@ -1064,7 +1192,7 @@
     <!-- サイドバー背景（スマホ用） -->
     <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
 
-    <!-- サイドバー -->
+    <!-- サイドバー（フォルダ一覧） -->
     <aside id="sidebar" class="sidebar">
       <div class="sidebar-header">
         <div class="logo">
@@ -1102,40 +1230,22 @@
 
     <!-- メイン -->
     <div class="main">
+      <!-- 上部は見やすいタイトル表示のみ -->
       <header class="topbar">
-        <div class="topbar-left">
-          <button id="menuBtn" class="menu-btn" aria-label="フォルダメニュー">☰</button>
-          <div class="mode-tabs">
-            <button id="tabSaved" class="mode-tab active" data-mode="saved">📁 保存済み</button>
-            <button id="tabSearch" class="mode-tab" data-mode="search">🔍 YouTube検索</button>
-          </div>
-        </div>
-
-        <div class="topbar-right">
-          <button id="openApiModalBtn" class="btn btn-outline btn-sm" title="YouTube APIキー設定">
-            <span id="apiDot" class="api-badge-dot"></span>
-            <span>API設定</span>
-          </button>
-          <button id="openAddVideoBtn" class="btn btn-primary btn-sm">
-            <span>＋</span>
-            <span>動画追加</span>
-          </button>
-        </div>
+        <h1 id="topbarHeading" class="topbar-title">すべての動画</h1>
+        <span id="topbarBadge" class="topbar-badge">0件</span>
       </header>
 
       <main class="content">
         <!-- モード1：保存済み動画一覧 -->
         <section id="savedView">
           <div class="toolbar">
-            <h1 id="currentFolderHeading" class="view-heading">すべての動画</h1>
-            <div class="toolbar-controls">
-              <input id="filterInput" class="input" type="search" placeholder="保存済みをタイトル・メモ検索...">
-              <select id="sortSelect" class="select" aria-label="並び替え">
-                <option value="newest">新しい順</option>
-                <option value="oldest">古い順</option>
-                <option value="title">名前順</option>
-              </select>
-            </div>
+            <input id="filterInput" class="input" type="search" placeholder="保存済みをタイトル・メモ検索...">
+            <select id="sortSelect" class="select" aria-label="並び替え">
+              <option value="newest">新しい順</option>
+              <option value="oldest">古い順</option>
+              <option value="title">名前順</option>
+            </select>
           </div>
           <div id="videoGrid" class="grid"></div>
         </section>
@@ -1144,7 +1254,7 @@
         <section id="searchView" class="hidden">
           <div class="search-panel">
             <form id="ytSearchForm" class="search-form">
-              <input id="ytSearchInput" class="input" type="search" placeholder="YouTubeのキーワードを入力（例: 作業用BGM、料理レシピ）" required>
+              <input id="ytSearchInput" class="input" type="search" placeholder="YouTubeのキーワードを入力（例: 作業用BGM、料理）" required>
               <button id="ytSearchSubmitBtn" type="submit" class="btn btn-primary">🔍 検索</button>
             </form>
             <div class="search-target-row">
@@ -1164,6 +1274,35 @@
         </section>
       </main>
     </div>
+
+    <!-- ========== 画面下部の操作ボトムバー ========== -->
+    <nav class="bottom-nav" aria-label="メイン操作">
+      <div class="bottom-nav-inner">
+        <button id="bnavFolderBtn" type="button" class="bnav-btn">
+          <span class="bnav-icon">📂</span>
+          <span>フォルダ</span>
+        </button>
+        <button id="bnavSavedBtn" type="button" class="bnav-btn active">
+          <span class="bnav-icon">🎬</span>
+          <span>保存済み</span>
+        </button>
+        <button id="bnavAddBtn" type="button" class="bnav-btn bnav-btn-add">
+          <span class="bnav-icon">＋</span>
+          <span>追加</span>
+        </button>
+        <button id="bnavSearchBtn" type="button" class="bnav-btn">
+          <span class="bnav-icon">🔍</span>
+          <span>検索</span>
+        </button>
+        <button id="bnavApiBtn" type="button" class="bnav-btn">
+          <span class="bnav-icon">
+            🔑
+            <span id="apiDot" class="api-badge-dot"></span>
+          </span>
+          <span>API設定</span>
+        </button>
+      </div>
+    </nav>
   </div>
 
   <!-- ========== 動画追加・編集モーダル ========== -->
@@ -1286,7 +1425,7 @@
             <button id="toggleApiMaskBtn" type="button" class="btn btn-outline btn-sm">表示</button>
           </div>
           <p class="form-help">
-            入力したAPIキーは<strong>お使いの端末のブラウザ（localStorage）にのみ保存</strong>されます。外部サーバーには送信されません（検索時にGoogle公式APIへ直接通信します）。
+            入力したAPIキーは<strong>お使いの端末のブラウザ（localStorage）にのみ保存</strong>されます。外部サーバーには送信されません。
           </p>
         </div>
 
@@ -1295,7 +1434,7 @@
           1. Google Cloud Console でプロジェクトを作成<br>
           2. 「APIとサービス」→「YouTube Data API v3」を有効化<br>
           3. 「認証情報」→「APIキーを作成」で発行されたキーを貼り付け<br>
-          ※登録すると「YouTube検索」タブと「動画追加」画面の両方で検索できるようになります。
+          ※登録すると「検索」画面と「＋追加」モーダルの両方で検索できます。
         </div>
       </div>
 
@@ -1309,7 +1448,7 @@
     </form>
   </div>
 
-  <!-- ========== 動画再生モーダル ========== -->
+  <!-- ========== 動画再生モーダル（精密コマ移動・倍速対応） ========== -->
   <div id="playerModal" class="modal-overlay" role="dialog" aria-modal="true">
     <div class="modal modal-lg">
       <div class="modal-header">
@@ -1320,28 +1459,68 @@
       <div class="modal-body">
         <div id="playerWrap" class="player-wrap"></div>
 
-        <!-- シーク＆倍速コントロールバー -->
+        <!-- コントロールパネル（動画のすぐ下） -->
         <div class="player-controls">
+          <div class="player-time-header">
+            <div id="playerTimeNote" class="player-time-note">0:00.000 / 0:00.000（1x）</div>
+            <div class="fine-options">
+              <label title="コマ移動ボタンを押した時に自動で一時停止します">
+                <input id="autoPauseCheck" type="checkbox" checked>
+                コマ移動で停止
+              </label>
+              <button id="fpsToggleBtn" type="button" class="fps-toggle" title="1コマの単位を30fps/60fpsで切り替え">30fps (0.033秒)</button>
+            </div>
+          </div>
+
+          <!-- 全体シークバー -->
+          <div class="slider-block">
+            <div class="slider-label-row">
+              <span>再生位置</span>
+              <span id="mainSeekLabel">0:00</span>
+            </div>
+            <input id="mainSeekSlider" class="range-slider" type="range" min="0" max="100" step="0.1" value="0">
+          </div>
+
+          <!-- 精密微調整ジョグスライダー（±3秒を0.01秒刻み） -->
+          <div class="slider-block">
+            <div class="slider-label-row">
+              <span>精密微調整（指でなぞって ±3.00秒 / 0.01秒刻み）</span>
+              <span id="fineJogLabel" style="color:var(--accent);">±0.00秒</span>
+            </div>
+            <input id="fineJogSlider" class="range-slider fine-slider" type="range" min="-3" max="3" step="0.01" value="0">
+          </div>
+
+          <!-- 細かいコマ送り行（長押し対応） -->
+          <div class="ctrl-section-title">超細かいコマ移動（長押しで連続送り）</div>
+          <div class="ctrl-row">
+            <button type="button" class="seek-btn seek-btn-fine" data-seek="-1" data-fine="1">-1秒</button>
+            <button type="button" class="seek-btn seek-btn-fine" data-seek="-0.1" data-fine="1">-0.1秒</button>
+            <button type="button" class="seek-btn seek-btn-fine" data-frame="-1" data-fine="1">◀ -1コマ</button>
+            <button type="button" class="seek-btn seek-btn-fine" data-frame="1" data-fine="1">+1コマ ▶</button>
+            <button type="button" class="seek-btn seek-btn-fine" data-seek="0.1" data-fine="1">+0.1秒</button>
+            <button type="button" class="seek-btn seek-btn-fine" data-seek="1" data-fine="1">+1秒</button>
+          </div>
+
+          <!-- 通常シーク＆再生停止行 -->
           <div class="ctrl-row">
             <button type="button" class="seek-btn" data-seek="-10">⏪ -10秒</button>
             <button type="button" class="seek-btn" data-seek="-5">◀ -5秒</button>
-            <button id="togglePlayBtn" type="button" class="seek-btn seek-btn-play">⏸ 一時停止</button>
+            <button id="togglePlayBtn" type="button" class="seek-btn seek-btn-play">⏸ 停止</button>
             <button type="button" class="seek-btn" data-seek="5">+5秒 ▶</button>
             <button type="button" class="seek-btn" data-seek="10">+10秒 ⏩</button>
           </div>
 
+          <!-- 倍速・スロー行 -->
           <div class="ctrl-row">
             <span class="ctrl-label">速度:</span>
+            <button type="button" class="speed-btn" data-speed="0.25">0.25x</button>
             <button type="button" class="speed-btn" data-speed="0.5">0.5x</button>
             <button type="button" class="speed-btn" data-speed="0.75">0.75x</button>
             <button type="button" class="speed-btn active" data-speed="1">1x</button>
             <button type="button" class="speed-btn" data-speed="1.25">1.25x</button>
             <button type="button" class="speed-btn" data-speed="1.5">1.5x</button>
-            <button type="button" class="speed-btn" data-speed="1.75">1.75x</button>
             <button type="button" class="speed-btn" data-speed="2">2x</button>
           </div>
-
-          <div id="playerTimeNote" class="player-time-note">0:00 / 0:00（1x）</div>
         </div>
 
         <div id="playerMemo" class="player-memo hidden"></div>
@@ -1350,8 +1529,8 @@
       <div class="modal-footer">
         <div class="player-footer-nav">
           <div style="display:flex; gap:6px;">
-            <button id="prevVideoBtn" type="button" class="btn btn-outline btn-sm">◀ 前へ</button>
-            <button id="nextVideoBtn" type="button" class="btn btn-outline btn-sm">次へ ▶</button>
+            <button id="prevVideoBtn" type="button" class="btn btn-outline btn-sm">◀ 前の動画</button>
+            <button id="nextVideoBtn" type="button" class="btn btn-outline btn-sm">次の動画 ▶</button>
           </div>
           <a id="openYoutubeLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">YouTubeで開く ↗</a>
         </div>
@@ -1382,7 +1561,7 @@
       let currentFolderId = 'all'; // 'all' | 'uncategorized' | folder.id
       let selectedColor = FOLDER_COLORS[0];
 
-      // 再生中リスト & YouTube IFrame APIプレイヤー
+      // プレイヤー状態
       let currentPlaylist = [];
       let currentPlayIndex = -1;
       let ytPlayer = null;
@@ -1390,6 +1569,12 @@
       let currentPlaybackRate = 1;
       let timeTicker = null;
       let ytApiPromise = null;
+
+      // 精密コマ送り用の状態
+      let frameFps = 30; // 30 or 60
+      let fineCursorTime = null; // 一時停止中の連続コマ送りでズレを防ぐ仮想カーソル
+      let isDraggingMainSeek = false;
+      let jogAnchorTime = null;
 
       // メインYouTube検索結果
       let searchState = {
@@ -1399,7 +1584,7 @@
         loading: false
       };
 
-      // 動画追加モーダル内の検索結果
+      // 動画追加モーダル内検索結果
       let modalSearchItems = [];
 
       // ========== DOM参照 ==========
@@ -1407,26 +1592,28 @@
         sidebar: document.getElementById('sidebar'),
         sidebarBackdrop: document.getElementById('sidebarBackdrop'),
         sidebarCloseBtn: document.getElementById('sidebarCloseBtn'),
-        menuBtn: document.getElementById('menuBtn'),
         folderList: document.getElementById('folderList'),
         countAll: document.getElementById('countAll'),
         countUncat: document.getElementById('countUncat'),
 
-        tabSaved: document.getElementById('tabSaved'),
-        tabSearch: document.getElementById('tabSearch'),
+        topbarHeading: document.getElementById('topbarHeading'),
+        topbarBadge: document.getElementById('topbarBadge'),
+
+        // 下部ボトムナビ
+        bnavFolderBtn: document.getElementById('bnavFolderBtn'),
+        bnavSavedBtn: document.getElementById('bnavSavedBtn'),
+        bnavAddBtn: document.getElementById('bnavAddBtn'),
+        bnavSearchBtn: document.getElementById('bnavSearchBtn'),
+        bnavApiBtn: document.getElementById('bnavApiBtn'),
+        apiDot: document.getElementById('apiDot'),
+
         savedView: document.getElementById('savedView'),
         searchView: document.getElementById('searchView'),
-
-        currentFolderHeading: document.getElementById('currentFolderHeading'),
         filterInput: document.getElementById('filterInput'),
         sortSelect: document.getElementById('sortSelect'),
         videoGrid: document.getElementById('videoGrid'),
 
-        openAddVideoBtn: document.getElementById('openAddVideoBtn'),
         openFolderModalBtn: document.getElementById('openFolderModalBtn'),
-        openApiModalBtn: document.getElementById('openApiModalBtn'),
-        apiDot: document.getElementById('apiDot'),
-
         exportBtn: document.getElementById('exportBtn'),
         importBtn: document.getElementById('importBtn'),
         importFile: document.getElementById('importFile'),
@@ -1448,7 +1635,6 @@
         refetchTitleBtn: document.getElementById('refetchTitleBtn'),
         videoFolderSelect: document.getElementById('videoFolderSelect'),
         videoMemoInput: document.getElementById('videoMemoInput'),
-        videoModalFooter: document.getElementById('videoModalFooter'),
         videoSubmitBtn: document.getElementById('videoSubmitBtn'),
 
         // モーダル内検索
@@ -1493,6 +1679,12 @@
         playerMemo: document.getElementById('playerMemo'),
         togglePlayBtn: document.getElementById('togglePlayBtn'),
         playerTimeNote: document.getElementById('playerTimeNote'),
+        autoPauseCheck: document.getElementById('autoPauseCheck'),
+        fpsToggleBtn: document.getElementById('fpsToggleBtn'),
+        mainSeekSlider: document.getElementById('mainSeekSlider'),
+        mainSeekLabel: document.getElementById('mainSeekLabel'),
+        fineJogSlider: document.getElementById('fineJogSlider'),
+        fineJogLabel: document.getElementById('fineJogLabel'),
         prevVideoBtn: document.getElementById('prevVideoBtn'),
         nextVideoBtn: document.getElementById('nextVideoBtn'),
         openYoutubeLink: document.getElementById('openYoutubeLink'),
@@ -1562,15 +1754,28 @@
         return ta.value;
       }
 
-      function formatTime(sec) {
+      function formatTimeMs(sec) {
+        if (!Number.isFinite(sec) || sec < 0) return '0:00.000';
+        const totalMs = Math.round(sec * 1000);
+        const ms = totalMs % 1000;
+        const totalSec = Math.floor(totalMs / 1000);
+        const h = Math.floor(totalSec / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const s = totalSec % 60;
+        const msStr = String(ms).padStart(3, '0');
+        if (h > 0) {
+          return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${msStr}`;
+        }
+        return `${m}:${String(s).padStart(2, '0')}.${msStr}`;
+      }
+
+      function formatTimeSimple(sec) {
         if (!Number.isFinite(sec) || sec < 0) return '0:00';
         const total = Math.floor(sec);
         const h = Math.floor(total / 3600);
         const m = Math.floor((total % 3600) / 60);
         const s = total % 60;
-        if (h > 0) {
-          return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-        }
+        if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
         return `${m}:${String(s).padStart(2, '0')}`;
       }
 
@@ -1607,7 +1812,7 @@
         el.toast.textContent = msg;
         el.toast.classList.add('show');
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2600);
+        toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2500);
       }
 
       function openModal(modalEl) {
@@ -1625,12 +1830,25 @@
         }
       }
 
-      function toggleSidebar(open) {
-        el.sidebar.classList.toggle('open', open);
-        el.sidebarBackdrop.classList.toggle('open', open);
+      function isMobileView() {
+        return window.innerWidth <= 768;
       }
 
-      // ========== YouTube IFrame Player API 読み込み＆制御 ==========
+      function toggleSidebar(forceOpen) {
+        if (isMobileView()) {
+          const next = typeof forceOpen === 'boolean' ? forceOpen : !el.sidebar.classList.contains('open');
+          el.sidebar.classList.toggle('open', next);
+          el.sidebarBackdrop.classList.toggle('open', next);
+        } else {
+          if (typeof forceOpen === 'boolean') {
+            document.body.classList.toggle('sidebar-collapsed', !forceOpen);
+          } else {
+            document.body.classList.toggle('sidebar-collapsed');
+          }
+        }
+      }
+
+      // ========== YouTube IFrame Player API 読み込み＆精密制御 ==========
       function ensureYoutubeIframeApi() {
         if (window.YT && window.YT.Player) {
           return Promise.resolve(window.YT);
@@ -1667,6 +1885,8 @@
         clearInterval(timeTicker);
         timeTicker = null;
         ytPlayerReady = false;
+        fineCursorTime = null;
+        jogAnchorTime = null;
         if (ytPlayer && typeof ytPlayer.destroy === 'function') {
           try { ytPlayer.destroy(); } catch (_) {}
         }
@@ -1682,32 +1902,68 @@
 
       function updatePlayButtonUI(playerState) {
         const isPlaying = window.YT && playerState === window.YT.PlayerState.PLAYING;
-        el.togglePlayBtn.textContent = isPlaying ? '⏸ 一時停止' : '▶ 再生';
+        el.togglePlayBtn.textContent = isPlaying ? '⏸ 停止' : '▶ 再生';
       }
 
-      function updatePlayerTimeDisplay() {
+      function getDurationSafe() {
+        if (!ytPlayer || !ytPlayerReady || typeof ytPlayer.getDuration !== 'function') return 0;
+        const d = ytPlayer.getDuration();
+        return Number.isFinite(d) && d > 0 ? d : 0;
+      }
+
+      function getCurrentTimeSafe() {
+        if (!ytPlayer || !ytPlayerReady || typeof ytPlayer.getCurrentTime !== 'function') return 0;
+        const t = ytPlayer.getCurrentTime();
+        return Number.isFinite(t) && t >= 0 ? t : 0;
+      }
+
+      function renderPlayerTimeUI(overrideTime = null) {
         if (!ytPlayer || !ytPlayerReady) return;
-        try {
-          const cur = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0;
-          const dur = ytPlayer.getDuration ? ytPlayer.getDuration() : 0;
-          const rate = ytPlayer.getPlaybackRate ? ytPlayer.getPlaybackRate() : currentPlaybackRate;
-          el.playerTimeNote.textContent = `${formatTime(cur)} / ${formatTime(dur)}（${rate}x）`;
-        } catch (_) {}
+        const cur = overrideTime !== null ? overrideTime : (fineCursorTime !== null ? fineCursorTime : getCurrentTimeSafe());
+        const dur = getDurationSafe();
+        const rate = ytPlayer.getPlaybackRate ? ytPlayer.getPlaybackRate() : currentPlaybackRate;
+
+        el.playerTimeNote.textContent = `${formatTimeMs(cur)} / ${formatTimeMs(dur)}（${rate}x）`;
+
+        if (!isDraggingMainSeek && dur > 0) {
+          el.mainSeekSlider.max = dur.toFixed(2);
+          el.mainSeekSlider.value = cur.toFixed(2);
+          el.mainSeekLabel.textContent = `${formatTimeSimple(cur)} / ${formatTimeSimple(dur)}`;
+        }
       }
 
-      function seekRelative(deltaSec) {
-        if (!ytPlayer || !ytPlayerReady || typeof ytPlayer.getCurrentTime !== 'function') {
-          showToast('動画の読み込みを待ってから操作してください');
+      function seekToExact(targetSec, isFine = false) {
+        if (!ytPlayer || !ytPlayerReady) {
+          showToast('動画の読み込み完了までお待ちください');
           return;
         }
+        const dur = getDurationSafe();
+        let clamped = Math.max(0, targetSec);
+        if (dur > 0) clamped = Math.min(dur, clamped);
+
+        if (isFine && el.autoPauseCheck.checked) {
+          try {
+            const st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+            if (window.YT && st === window.YT.PlayerState.PLAYING) {
+              ytPlayer.pauseVideo();
+            }
+          } catch (_) {}
+        }
+
+        fineCursorTime = isFine ? clamped : null;
         try {
-          const cur = ytPlayer.getCurrentTime() || 0;
-          const dur = ytPlayer.getDuration ? ytPlayer.getDuration() : 0;
-          let target = Math.max(0, cur + deltaSec);
-          if (dur > 0) target = Math.min(dur, target);
-          ytPlayer.seekTo(target, true);
-          updatePlayerTimeDisplay();
+          ytPlayer.seekTo(clamped, true);
         } catch (_) {}
+        renderPlayerTimeUI(clamped);
+      }
+
+      function seekRelative(deltaSec, isFine = false) {
+        if (!ytPlayer || !ytPlayerReady) {
+          showToast('動画の読み込み完了までお待ちください');
+          return;
+        }
+        const base = (isFine && fineCursorTime !== null) ? fineCursorTime : getCurrentTimeSafe();
+        seekToExact(base + deltaSec, isFine);
       }
 
       function setPlayerSpeed(rate) {
@@ -1716,7 +1972,7 @@
         if (ytPlayer && ytPlayerReady && typeof ytPlayer.setPlaybackRate === 'function') {
           try {
             ytPlayer.setPlaybackRate(rate);
-            updatePlayerTimeDisplay();
+            renderPlayerTimeUI();
           } catch (_) {}
         }
       }
@@ -1728,6 +1984,7 @@
           if (window.YT && st === window.YT.PlayerState.PLAYING) {
             ytPlayer.pauseVideo();
           } else {
+            fineCursorTime = null;
             ytPlayer.playVideo();
           }
         } catch (_) {}
@@ -1750,8 +2007,11 @@
         el.openYoutubeLink.href = `https://www.youtube.com/watch?v=${encodeURIComponent(item.ytId)}`;
         el.prevVideoBtn.disabled = currentPlayIndex <= 0;
         el.nextVideoBtn.disabled = currentPlayIndex >= currentPlaylist.length - 1;
-        el.togglePlayBtn.textContent = '⏸ 一時停止';
+        el.togglePlayBtn.textContent = '⏸ 停止';
         el.playerTimeNote.textContent = `読み込み中...（${currentPlaybackRate}x）`;
+        el.mainSeekSlider.value = 0;
+        el.fineJogSlider.value = 0;
+        el.fineJogLabel.textContent = '±0.00秒';
         updateSpeedButtonsUI(currentPlaybackRate);
 
         openModal(el.playerModal);
@@ -1782,29 +2042,36 @@
             events: {
               onReady: (ev) => {
                 ytPlayerReady = true;
+                fineCursorTime = null;
                 try {
                   ev.target.setPlaybackRate(currentPlaybackRate);
                   ev.target.playVideo();
                 } catch (_) {}
-                updatePlayerTimeDisplay();
+                renderPlayerTimeUI();
                 clearInterval(timeTicker);
-                timeTicker = setInterval(updatePlayerTimeDisplay, 500);
+                timeTicker = setInterval(() => {
+                  if (!isDraggingMainSeek && jogAnchorTime === null) {
+                    renderPlayerTimeUI();
+                  }
+                }, 150);
               },
               onStateChange: (ev) => {
+                if (window.YT && ev.data === window.YT.PlayerState.PLAYING) {
+                  fineCursorTime = null;
+                }
                 updatePlayButtonUI(ev.data);
-                updatePlayerTimeDisplay();
+                renderPlayerTimeUI();
               },
               onPlaybackRateChange: (ev) => {
                 if (ev.data) {
                   currentPlaybackRate = ev.data;
                   updateSpeedButtonsUI(ev.data);
-                  updatePlayerTimeDisplay();
+                  renderPlayerTimeUI();
                 }
               }
             }
           });
         } catch (_) {
-          // APIスクリプトが読めない環境では通常iframeにフォールバック
           el.playerWrap.innerHTML = `
             <iframe
               src="https://www.youtube.com/embed/${encodeURIComponent(item.ytId)}?autoplay=1&rel=0&playsinline=1"
@@ -1966,22 +2233,32 @@
         return list;
       }
 
-      function renderSavedVideos() {
+      function updateTopbarHeader(countText = '') {
+        if (currentMode === 'search') {
+          el.topbarHeading.textContent = 'YouTube 検索';
+          el.topbarBadge.textContent = searchState.items.length > 0 ? `${searchState.items.length}件表示` : 'API検索';
+          return;
+        }
         if (currentFolderId === 'all') {
-          el.currentFolderHeading.textContent = 'すべての動画';
+          el.topbarHeading.textContent = 'すべての動画';
         } else if (currentFolderId === 'uncategorized') {
-          el.currentFolderHeading.textContent = '未分類';
+          el.topbarHeading.textContent = '未分類';
         } else {
           const folder = state.folders.find(f => f.id === currentFolderId);
-          el.currentFolderHeading.textContent = folder ? folder.name : 'すべての動画';
+          el.topbarHeading.textContent = folder ? folder.name : 'すべての動画';
         }
+        el.topbarBadge.textContent = countText;
+      }
 
+      function renderSavedVideos() {
         const videos = getFilteredSavedVideos();
+        updateTopbarHeader(`${videos.length}件`);
+
         if (videos.length === 0) {
           el.videoGrid.innerHTML = `
             <div class="notice-box" style="grid-column: 1 / -1;">
               <h3>動画がまだありません</h3>
-              <p>右上の「＋ 動画追加」からURLを貼るか、APIキーを登録してYouTube検索から追加できます。</p>
+              <p>画面下の「＋ 追加」からURLを貼るか、APIキーを登録して検索から追加できます。</p>
               <button type="button" class="btn btn-primary btn-sm" id="emptyAddBtn">＋ 動画を追加する</button>
             </div>
           `;
@@ -2022,6 +2299,7 @@
       function renderSearchResults() {
         el.searchErrorBox.classList.add('hidden');
         el.searchMoreWrap.classList.add('hidden');
+        updateTopbarHeader();
 
         if (!apiKey) {
           el.searchResultsArea.innerHTML = `
@@ -2085,8 +2363,8 @@
 
       function switchMode(mode) {
         currentMode = mode;
-        el.tabSaved.classList.toggle('active', mode === 'saved');
-        el.tabSearch.classList.toggle('active', mode === 'search');
+        el.bnavSavedBtn.classList.toggle('active', mode === 'saved');
+        el.bnavSearchBtn.classList.toggle('active', mode === 'search');
         el.savedView.classList.toggle('hidden', mode !== 'saved');
         el.searchView.classList.toggle('hidden', mode !== 'search');
         renderSidebar();
@@ -2236,7 +2514,6 @@
           el.urlStatus.textContent = `動画ID: ${prefill.ytId}`;
         }
 
-        // 新規追加かつAPIキー登録済みのときだけ検索タブを表示
         const canSearchInModal = Boolean(apiKey) && !isEdit;
         el.videoModalSubtabs.classList.toggle('hidden', !canSearchInModal);
         switchAddModalSubtab('url');
@@ -2303,15 +2580,45 @@
         openModal(el.apiModal);
       }
 
+      // ========== 長押し連続シーク対応ヘルパー ==========
+      let holdTimeout = null;
+      let holdInterval = null;
+      function stopSeekHold() {
+        clearTimeout(holdTimeout);
+        clearInterval(holdInterval);
+        holdTimeout = null;
+        holdInterval = null;
+      }
+
+      function triggerSeekButton(btn) {
+        const isFine = btn.dataset.fine === '1';
+        if (btn.dataset.frame) {
+          const dir = Number(btn.dataset.frame);
+          seekRelative(dir * (1 / frameFps), true);
+        } else if (btn.dataset.seek) {
+          seekRelative(Number(btn.dataset.seek), isFine);
+        }
+      }
+
       // ========== イベントリスナー ==========
-      el.menuBtn.addEventListener('click', () => toggleSidebar(true));
+      // 下部ボトムナビ操作
+      el.bnavFolderBtn.addEventListener('click', () => toggleSidebar());
+      el.bnavSavedBtn.addEventListener('click', () => {
+        switchMode('saved');
+        if (isMobileView()) toggleSidebar(false);
+      });
+      el.bnavAddBtn.addEventListener('click', () => openAddVideoModal());
+      el.bnavSearchBtn.addEventListener('click', () => {
+        switchMode('search');
+        if (isMobileView()) toggleSidebar(false);
+      });
+      el.bnavApiBtn.addEventListener('click', openApiModal);
+
+      // サイドバー閉じる
       el.sidebarCloseBtn.addEventListener('click', () => toggleSidebar(false));
       el.sidebarBackdrop.addEventListener('click', () => toggleSidebar(false));
 
-      el.tabSaved.addEventListener('click', () => switchMode('saved'));
-      el.tabSearch.addEventListener('click', () => switchMode('search'));
-
-      // サイドバー操作
+      // サイドバー内クリック
       el.sidebar.addEventListener('click', (e) => {
         const editBtn = e.target.closest('[data-edit-folder]');
         if (editBtn) {
@@ -2343,7 +2650,7 @@
         if (selectEl) {
           currentFolderId = selectEl.dataset.folderSelect;
           switchMode('saved');
-          toggleSidebar(false);
+          if (isMobileView()) toggleSidebar(false);
         }
       });
 
@@ -2426,7 +2733,6 @@
       });
 
       // 動画追加モーダル内タブ＆検索操作
-      el.openAddVideoBtn.addEventListener('click', () => openAddVideoModal());
       el.subtabUrlBtn.addEventListener('click', () => switchAddModalSubtab('url'));
       el.subtabSearchBtn.addEventListener('click', () => switchAddModalSubtab('search'));
 
@@ -2587,8 +2893,6 @@
       });
 
       // API設定フォーム
-      el.openApiModalBtn.addEventListener('click', openApiModal);
-
       el.toggleApiMaskBtn.addEventListener('click', () => {
         const hidden = el.apiKeyInput.type === 'password';
         el.apiKeyInput.type = hidden ? 'text' : 'password';
@@ -2614,13 +2918,73 @@
         showToast('APIキーを削除しました');
       });
 
-      // プレイヤー操作（シーク・倍速・再生停止・前後移動）
-      el.playerModal.addEventListener('click', (e) => {
-        const seekBtn = e.target.closest('[data-seek]');
-        if (seekBtn) {
-          seekRelative(Number(seekBtn.dataset.seek));
-          return;
+      // ========== プレイヤー精密操作イベント ==========
+      // 30fps / 60fps 切替
+      el.fpsToggleBtn.addEventListener('click', () => {
+        frameFps = frameFps === 30 ? 60 : 30;
+        el.fpsToggleBtn.textContent = frameFps === 30 ? '30fps (0.033秒)' : '60fps (0.017秒)';
+        showToast(`1コマ単位を ${frameFps}fps に変更しました`);
+      });
+
+      // 全体シークバー
+      el.mainSeekSlider.addEventListener('pointerdown', () => { isDraggingMainSeek = true; });
+      el.mainSeekSlider.addEventListener('input', () => {
+        const val = Number(el.mainSeekSlider.value);
+        const dur = getDurationSafe();
+        el.mainSeekLabel.textContent = `${formatTimeSimple(val)} / ${formatTimeSimple(dur)}`;
+        seekToExact(val, false);
+      });
+      const finishMainSeek = () => { isDraggingMainSeek = false; };
+      el.mainSeekSlider.addEventListener('pointerup', finishMainSeek);
+      el.mainSeekSlider.addEventListener('change', finishMainSeek);
+
+      // 精密微調整スライダー（±3秒 / 0.01秒刻み）
+      const startJog = () => {
+        if (!ytPlayerReady) return;
+        jogAnchorTime = fineCursorTime !== null ? fineCursorTime : getCurrentTimeSafe();
+        if (el.autoPauseCheck.checked) {
+          try { ytPlayer.pauseVideo(); } catch (_) {}
         }
+      };
+      el.fineJogSlider.addEventListener('pointerdown', startJog);
+      el.fineJogSlider.addEventListener('touchstart', startJog, { passive: true });
+
+      el.fineJogSlider.addEventListener('input', () => {
+        if (!ytPlayerReady) return;
+        if (jogAnchorTime === null) startJog();
+        const offset = Number(el.fineJogSlider.value);
+        const sign = offset >= 0 ? '+' : '';
+        el.fineJogLabel.textContent = `${sign}${offset.toFixed(2)}秒`;
+        seekToExact(jogAnchorTime + offset, true);
+      });
+
+      const endJog = () => {
+        jogAnchorTime = null;
+        el.fineJogSlider.value = 0;
+        el.fineJogLabel.textContent = '±0.00秒';
+      };
+      el.fineJogSlider.addEventListener('pointerup', endJog);
+      el.fineJogSlider.addEventListener('touchend', endJog);
+      el.fineJogSlider.addEventListener('change', endJog);
+
+      // コマ送り・シークボタン（長押し連続送り対応）
+      el.playerModal.addEventListener('pointerdown', (e) => {
+        const btn = e.target.closest('[data-seek], [data-frame]');
+        if (!btn) return;
+        e.preventDefault();
+        stopSeekHold();
+        triggerSeekButton(btn);
+        holdTimeout = setTimeout(() => {
+          holdInterval = setInterval(() => triggerSeekButton(btn), 90);
+        }, 350);
+      });
+
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(evt => {
+        window.addEventListener(evt, stopSeekHold);
+      });
+
+      // 倍速ボタン
+      el.playerModal.addEventListener('click', (e) => {
         const speedBtn = e.target.closest('[data-speed]');
         if (speedBtn) {
           setPlayerSpeed(Number(speedBtn.dataset.speed));
@@ -2650,22 +3014,24 @@
         });
       });
 
+      // キーボードショートカット
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           document.querySelectorAll('.modal-overlay.open').forEach(closeModal);
           return;
         }
-        // プレイヤーが開いている時のキーボード操作（入力欄以外）
         if (el.playerModal.classList.contains('open') && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
-          if (e.key === 'ArrowLeft') { e.preventDefault(); seekRelative(-5); }
-          if (e.key === 'ArrowRight') { e.preventDefault(); seekRelative(5); }
-          if (e.key === 'j' || e.key === 'J') { e.preventDefault(); seekRelative(-10); }
-          if (e.key === 'l' || e.key === 'L') { e.preventDefault(); seekRelative(10); }
+          if (e.key === ',') { e.preventDefault(); seekRelative(-(1 / frameFps), true); }
+          if (e.key === '.') { e.preventDefault(); seekRelative(1 / frameFps, true); }
+          if (e.key === 'ArrowLeft') { e.preventDefault(); seekRelative(e.shiftKey ? -0.1 : -5, e.shiftKey); }
+          if (e.key === 'ArrowRight') { e.preventDefault(); seekRelative(e.shiftKey ? 0.1 : 5, e.shiftKey); }
+          if (e.key === 'j' || e.key === 'J') { e.preventDefault(); seekRelative(-10, false); }
+          if (e.key === 'l' || e.key === 'L') { e.preventDefault(); seekRelative(10, false); }
           if (e.key === 'k' || e.key === 'K' || e.key === ' ') { e.preventDefault(); togglePlayPause(); }
         }
       });
 
-      // バックアップ（エクスポート・インポート）※APIキーは含めない
+      // バックアップ（エクスポート・インポート）
       el.exportBtn.addEventListener('click', () => {
         const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
